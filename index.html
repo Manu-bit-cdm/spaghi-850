@@ -211,8 +211,13 @@ async function loadEnsemble(model,v){
 function tableRef(days){                      // dalla tabella CLIMA850, interpolando fra i centri delle decadi
   const at=(y,m,d)=>{const x=new Date(Date.UTC(y,m,1)),mm=String(x.getUTCMonth()+1).padStart(2,'0');
     const v=CLIMA850[mm+'-'+d], c=Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),[5,15,26][d-1],12);return {v,c}};
-  const out={};
+  const out={}, row=d=>(CLIMA850_6H[iso(d).slice(5)]||[]).filter(v=>v!=null);
+  let est=null;
   for(const d of days){
+    if(row(d).length){out[iso(d)]=mean(row(d));continue}
+    // oltre l'ultimo giorno letto, per 5 giorni al massimo: media degli ultimi due giorni noti
+    let k=1;while(k<=5&&!row(d-k*DAY).length)k++;
+    if(k<=5){est=est||d;out[iso(d)]=mean([...row(d-k*DAY),...row(d-(k+1)*DAY)]);continue}
     const x=new Date(d), pts=[];
     for(let k=-1;k<=1;k++)for(let q=1;q<=3;q++)pts.push(at(x.getUTCFullYear(),x.getUTCMonth()+k,q));
     const noon=d+12*HOUR, i=pts.findIndex(p=>p.c>noon), a=pts[i-1], b=pts[i];
@@ -220,7 +225,7 @@ function tableRef(days){                      // dalla tabella CLIMA850, interpo
     if(own==null)return null;
     out[iso(d)]=a.v==null||b.v==null?own:a.v+(b.v-a.v)*(noon-a.c)/(b.c-a.c);
   }
-  return {map:out,name:CLIMA850_NOME,long:true};
+  return {map:out,name:CLIMA850_NOME,long:true,est};
 }
 function ref6h(t){                             // media 1991-2020 all'ora t, null dove manca
   const at=k=>{const r=CLIMA850_6H[iso(k).slice(5)];return r?r[(new Date(k).getUTCHours()-1)/6]??null:null};
@@ -399,7 +404,7 @@ function panels(){
   bindDays();
   $('daysNote').hidden=!has;
   $('refNote').textContent=!has?'La media di riferimento non è disponibile in questo momento: le linee restano grigie e qui vedi la temperatura media prevista.'
-    :S.ref.long?`Riferimento: ${S.ref.name} a 850 hPa per Jalmicco, letta dai grafici di Wetterzentrale (circa ±0,1°).`
+    :S.ref.long?`Riferimento: ${S.ref.name} a 850 hPa per Jalmicco, letta dai grafici di Wetterzentrale (circa ±0,1°).${S.ref.est?' Dal '+fmt(S.ref.est,{day:'numeric',month:'long'})+' è una stima, in attesa dei valori nuovi.':''}`
     :`Riferimento: ${S.ref.name} a 850 hPa, ±${HALF} giorni attorno alla data, da archivio di previsioni Open-Meteo. È una media breve e recente, quindi più calda e meno stabile di una trentennale.`;
 }
 function show(e,ref){
