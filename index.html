@@ -58,7 +58,6 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .ramp{width:92px;height:8px;border-radius:4px}
 .ln{width:20px;height:0;border-top:3px solid #fff}
-.bar{width:10px;height:12px;border-radius:2px 2px 0 0;background:#3d8bff}
 .ln.ref{border-top:2px dashed #f2c14e}.ln.zero{border-top:2px solid #7fe3ff}
 
 .days{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
@@ -99,7 +98,7 @@ footer a{color:var(--rain)}
     <div class="plot" id="plot"><canvas id="cv" role="img" aria-label="Grafico degli scenari per i prossimi 15 giorni"></canvas></div>
     <div class="legend">
       <span id="rampLeg"><i class="mono" style="font-style:normal" id="rampA"></i><i class="ramp" id="ramp"></i><i class="mono" style="font-style:normal" id="rampB"></i></span>
-      <span><i class="ln"></i>media scenari</span><span id="refLeg"><i class="ln ref"></i>riferimento</span><span id="zeroLeg"><i class="ln zero"></i>0 °C</span><span id="barLeg"><i class="bar"></i>pioggia media in 6 ore</span>
+      <span><i class="ln"></i>media scenari</span><span id="refLeg"><i class="ln ref"></i>riferimento</span><span id="zeroLeg"><i class="ln zero"></i>0 °C</span>
     </div>
   </section>
   <section class="card" id="daysBox" hidden>
@@ -363,7 +362,7 @@ function base(){                               // tutto tranne il cursore, diseg
   if(S.v==='c')rain(g);
   G.base=c;G.r=r;
 }
-function rain(g){                              // 6 ore per volta: barre = media, linee = singoli scenari
+function rain(g){                              // 6 ore per volta: bianco = media, colori = singoli scenari
   const {W,L,R,X,PY}=G, B=S.b, w=X(6*HOUR)-X(0);
   for(let v=0;v<=G.pm;v+=G.py){
     g.strokeStyle='#22304a';g.lineWidth=1;g.beginPath();g.moveTo(L,PY(v));g.lineTo(W-R,PY(v));g.stroke();
@@ -371,8 +370,6 @@ function rain(g){                              // 6 ore per volta: barre = media
   }
   g.textAlign='right';g.fillText('pioggia, mm in 6 ore',W-R,PY(G.pm)-10);
   g.save();g.beginPath();g.rect(L,G.T,W-R-L,G.F-G.T);g.clip();
-  g.fillStyle='#3d8bff';
-  B.avg.forEach((v,i)=>{const x=X(B.t[i])-w;g.fillRect(x+w*.12,PY(v),w*.76,G.F-PY(v))});
   const buck=new Map();
   for(const m of B.m)for(let i=1;i<m.length;i++){
     const hi=Math.max(m[i],m[i-1]);if(hi<.1)continue;
@@ -381,6 +378,7 @@ function rain(g){                              // 6 ore per volta: barre = media
     const q=buck.get(k);q.moveTo(X(B.t[i-1])-w/2,PY(m[i-1]));q.lineTo(X(B.t[i])-w/2,PY(m[i]));
   }
   g.lineWidth=1;for(const [k,q] of [...buck].sort((a,b)=>a[0]-b[0])){g.strokeStyle=rgb(wet(k),.6);g.stroke(q)}
+  for(const [col,lw] of [['#0c1320',5],['#ffffff',2.5]]){g.beginPath();B.avg.forEach((v,i)=>g.lineTo(X(B.t[i])-w/2,PY(v)));g.strokeStyle=col;g.lineWidth=lw;g.lineJoin='round';g.stroke()}
   g.restore();
 }
 function paint(){
@@ -418,7 +416,7 @@ function texts(){
   $('daysNote').textContent=p?'Media degli scenari e quanti danno almeno 1 mm. Tocca un giorno per vederlo nel grafico.':c?'Scarto della temperatura dalla media e pioggia media del giorno. Tocca un giorno per vederlo nel grafico.':'Scarto dalla media e numero di scenari sopra la media. Tocca un giorno per vederlo nel grafico.';
   $('rampA').textContent=p?'0':'−8°';$('rampB').textContent=p?'120 mm':'+8°';
   $('ramp').style.background='linear-gradient(90deg,'+(p?MM.map(([v,c])=>`${rgb(c)} ${v/1.2}%`):[-8,-6,-4,-2,0,2,4,6,8].map(a=>rgb(tone(a)))).join(',')+')';
-  $('zeroLeg').hidden=p;$('barLeg').hidden=!c;
+  $('zeroLeg').hidden=p;
 }
 function panelsP(){
   const D=S.daily;
