@@ -156,7 +156,10 @@ const CLASSES=[0,1,2,3,5,7,10,15,20,25,32,40,50,60,75,90,120];
 
 /* ---- dati ---- */
 async function getJSON(url){
-  const r=await fetch(url);
+  let r;
+  for(let k=0;;k++){                                       // se la rete inciampa riprova da sola, due volte
+    try{r=await fetch(url);break}catch(e){if(k===2)throw e;await new Promise(ok=>setTimeout(ok,800*(k+1)))}
+  }
   const j=await r.json().catch(()=>null);
   if(!r.ok||!j||j.error)throw new Error((j&&j.reason)||('errore '+r.status));
   return j;
