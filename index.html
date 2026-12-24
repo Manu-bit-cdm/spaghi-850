@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1320">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Spaghi 850">
+<title>Spaghi 850 hPa · Jalmicco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Chivo+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c1320; --panel:#131c2c; --panel2:#182338; --line:#22304a;
+  --txt:#e9eff8; --mut:#9fb1ca; --rain:#4aa3ff; --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--txt);font-family:'Sora',sans-serif;font-weight:300;min-height:100vh;
+  padding:env(safe-area-inset-top) 0 calc(32px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;padding:16px 18px 12px;max-width:1150px;margin:0 auto}
+h1{font-size:1.05rem;font-weight:600}
+h1 span{color:var(--mut);font-weight:300}
+.status{display:flex;align-items:center;gap:7px;font-size:.75rem;color:var(--mut);margin-left:auto;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#4ade80}
+.dot.err{background:#ef4444}.dot.wait{background:#f2c14e}
+main{max-width:1150px;margin:0 auto;padding:0 14px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
+.mono{font-family:'Chivo Mono',monospace}
+
+.trend{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.trend div{min-width:0}
+.trend .k{font-size:.74rem;color:var(--mut)}
+.trend .v{font-family:'Chivo Mono',monospace;font-weight:600;font-size:1.45rem;line-height:1.35}
+.trend .s{font-size:.72rem;color:var(--mut)}
+
+.read{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:.8rem;color:var(--mut);min-height:2.9em;margin-bottom:8px}
+.read b{font-family:'Chivo Mono',monospace;font-weight:600;color:var(--txt)}
+.read .when{flex-basis:100%;color:var(--txt);font-weight:400}
+.plot{position:relative;height:340px;touch-action:pan-y}
+@media(min-width:760px){.plot{height:440px}}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;font-size:.74rem;color:var(--mut)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.ramp{width:92px;height:8px;border-radius:4px}
+.ln{width:20px;height:0;border-top:3px solid #fff}
+.ln.ref{border-top:2px dashed #f2c14e}.ln.zero{border-top:2px solid #7fe3ff}
+
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media(min-width:760px){.days{grid-template-columns:repeat(15,1fr);gap:6px}}
+.day{border:1px solid transparent;border-radius:10px;padding:8px 2px;text-align:center;background:var(--panel2);color:var(--txt);
+  font-family:'Sora',sans-serif;font-weight:300;cursor:pointer;min-width:0}
+.day.sel{border-color:var(--txt)}
+.day:focus-visible,.btn:focus-visible{outline:2px solid var(--rain);outline-offset:2px}
+.day .d{display:block;font-size:.72rem}
+.day .a{display:block;font-family:'Chivo Mono',monospace;font-weight:600;font-size:.95rem;margin:3px 0 2px}
+.day .n{display:block;font-size:.7rem}
+.note{font-size:.76rem;color:var(--mut);line-height:1.55;margin-top:12px}
+.msg{font-size:.88rem;line-height:1.55}
+.btn{margin-top:12px;background:var(--rain);color:#0c1320;border:0;border-radius:10px;padding:11px 18px;font:600 .88rem 'Sora',sans-serif;cursor:pointer}
+footer{text-align:center;color:var(--mut);font-size:.72rem;line-height:1.7;margin-top:22px;padding:0 14px}
+footer a{color:var(--rain)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Spaghi 850 hPa <span>· Jalmicco</span></h1>
+  <div class="status"><div class="dot wait" id="dot"></div><span id="updated">carico…</span></div>
+</header>
+<main>
+  <section class="card" id="errBox" hidden>
+    <p class="msg" id="errMsg"></p><button class="btn" id="retry">Riprova</button>
+  </section>
+  <section class="card" id="trendBox" hidden><h2>Scarto dalla media</h2><div class="trend" id="trend"></div></section>
+  <section class="card" id="chartBox" hidden>
+    <h2>Temperatura a 850 hPa, 15 giorni</h2>
+    <div class="read" id="read" aria-live="polite"></div>
+    <div class="plot" id="plot"><canvas id="cv" role="img" aria-label="51 scenari della temperatura a 850 hPa per i prossimi 15 giorni"></canvas></div>
+    <div class="legend">
+      <span id="rampLeg"><i class="mono" style="font-style:normal">−8°</i><i class="ramp" id="ramp"></i><i class="mono" style="font-style:normal">+8°</i></span>
+      <span><i class="ln"></i>media scenari</span><span id="refLeg"><i class="ln ref"></i>riferimento</span><span><i class="ln zero"></i>0 °C</span>
+    </div>
+  </section>
+  <section class="card" id="daysBox" hidden>
+    <h2>Giorno per giorno</h2><div class="days" id="days"></div>
+    <p class="note" id="daysNote">Scarto dalla media e numero di scenari sopra la media. Tocca un giorno per vederlo nel grafico.</p>
+    <p class="note" id="refNote"></p>
+  </section>
+</main>
+<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · modello ECMWF IFS ensemble</footer>
+
+<script>
+'use strict';
+const LAT=45.91, LON=13.36, TZ='Europe/Rome', YEARS=5, HALF=7, DAY=86400000, HOUR=3600000;
+
+// Media di lungo periodo a 850 hPa, per decade ('MM-D', come CLIMA di meteo-jalmicco).
+// Finché mancano le decadi che servono, la pagina calcola da sola la media degli ultimi 5 anni.
+// Valori letti a occhio (±0,2°) dalla linea "LT MEAN 1991-2020" di Wetterzentrale per Ialmicco, corsa del 24/12/2026.
+// Aggiungi le altre decadi man mano che compaiono nel loro grafico.
+const CLIMA850={
+  '12-3':-0.5,   // da 24-31 dicembre
+  '01-1':-0.7,   // da 1-7 gennaio
+};
+const CLIMA850_NOME='media 1991-2020';
+
+const $=id=>document.getElementById(id);
+const nf=(v,d=1)=>v.toFixed(d).replace('.',',').replace('-','−');
+const sgn=v=>(Math.abs(v)<.05?'':v>0?'+':'')+nf(Math.abs(v)<.05?0:v);
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const quant=(a,q)=>{const s=[...a].sort((x,y)=>x-y),p=(s.length-1)*q,i=Math.floor(p);return s[i]+(s[Math.min(i+1,s.length-1)]-s[i])*(p-i)};
+// Le ore arrivano già in ora italiana: le tratto come UTC così l'ora legale non sposta nulla.
+const parse=s=>Date.parse(s+':00Z');
+const iso=ms=>new Date(ms).toISOString().slice(0,10);
+const fmt=(ms,o)=>new Intl.DateTimeFormat('it-IT',{timeZone:'UTC',...o}).format(ms);
+const romeNow=()=>{const p={};for(const x of new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()))p[x.type]=x.value;
+  return parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`)};
+
+/* ---- colore: grigio vicino alla media, poi rosso sopra e blu sotto ---- */
+const NEU=[136,150,172], HOT=[255,74,60], COLD=[52,140,255];
+function tone(a){
+  if(a==null)return NEU;
+  const k=Math.min(1,Math.max(0,(Math.abs(a)-.5)/7.5)), t=k?.25+.75*k:0, c=a>0?HOT:COLD;
+  return NEU.map((n,i)=>Math.round(n+(c[i]-n)*t));
+}
+const rgb=(c,o=1)=>`rgba(${c[0]},${c[1]},${c[2]},${o})`;
+$('ramp').style.background='linear-gradient(90deg,'+[-8,-6,-4,-2,0,2,4,6,8].map(a=>rgb(tone(a))).join(',')+')';
+
+/* ---- dati ---- */
+async function getJSON(url){
+  const r=await fetch(url);
+  const j=await r.json().catch(()=>null);
+  if(!r.ok||!j||j.error)throw new Error((j&&j.reason)||('errore '+r.status));
+  return j;
+}
+async function loadEnsemble(){
+  const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${LAT}&longitude=${LON}&hourly=temperature_850hPa&models=ecmwf_ifs025&forecast_days=15&timezone=${encodeURIComponent(TZ)}`);
+  const h=j.hourly, all=Object.keys(h).filter(k=>k.startsWith('temperature_850hPa')).map(k=>h[k]).filter(a=>a.some(v=>v!=null));
+  if(!all.length)throw new Error('nessuno scenario disponibile');
+  const idx=h.time.map((_,i)=>i).filter(i=>i%3===0&&all.filter(m=>m[i]!=null).length>=all.length/2);   // un punto ogni 3 ore
+  return {t:idx.map(i=>parse(h.time[i])), m:all.map(a=>idx.map(i=>a[i]))};
+}
+function tableRef(days){                      // dalla tabella CLIMA850, interpolando fra i centri delle decadi
+  const at=(y,m,d)=>{const x=new Date(Date.UTC(y,m,1)),mm=String(x.getUTCMonth()+1).padStart(2,'0');
+    const v=CLIMA850[mm+'-'+d], c=Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),[5,15,26][d-1],12);return {v,c}};
+  const out={};
+  for(const d of days){
+    const x=new Date(d), pts=[];
+    for(let k=-1;k<=1;k++)for(let q=1;q<=3;q++)pts.push(at(x.getUTCFullYear(),x.getUTCMonth()+k,q));
+    const noon=d+12*HOUR, i=pts.findIndex(p=>p.c>noon), a=pts[i-1], b=pts[i];
+    const own=at(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()<=10?1:x.getUTCDate()<=20?2:3).v;
+    if(own==null)return null;
+    out[iso(d)]=a.v==null||b.v==null?own:a.v+(b.v-a.v)*(noon-a.c)/(b.c-a.c);
+  }
+  return {map:out,name:CLIMA850_NOME,long:true};
+}
+async function archiveRef(days){              // media degli ultimi 5 anni, finestra di ±7 giorni
+  const KEY='spaghi850-ref-v1', want=days.map(iso);
+  try{const c=JSON.parse(localStorage.getItem(KEY)||'null');if(c&&want.every(d=>c.map[d]!=null))return c}catch(e){}
+  const first=days[0], last=days[days.length-1]+4*DAY, Y=new Date(first).getUTCFullYear();
+  const shift=(ms,n)=>{const d=new Date(ms);return Date.UTC(d.getUTCFullYear()-n,d.getUTCMonth(),d.getUTCDate())};
+  const today=Math.floor(romeNow()/DAY)*DAY;
+  for(const model of ['gfs_seamless','icon_seamless']){
+    const got=await Promise.all(Array.from({length:YEARS},(_,k)=>k+1).map(async n=>{
+      const a=shift(first,n)-HALF*DAY, b=Math.min(shift(last,n)+HALF*DAY,today-2*DAY);
+      try{
+        const j=await getJSON(`https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&hourly=temperature_850hPa&models=${model}&start_date=${iso(a)}&end_date=${iso(b)}&timezone=${encodeURIComponent(TZ)}`);
+        const sum=new Map();
+        j.hourly.time.forEach((t,i)=>{const v=j.hourly.temperature_850hPa[i];if(v==null)return;const d=t.slice(0,10),s=sum.get(d)||[0,0];s[0]+=v;s[1]++;sum.set(d,s)});
+        return sum.size?{n,sum}:null;
+      }catch(e){return null}
+    }));
+    const ok=got.filter(Boolean);
+    if(ok.length<3)continue;
+    const map={};let used=ok.length;
+    for(let d=first;d<=last;d+=DAY){
+      const yrs=ok.map(({n,sum})=>{const v=[];for(let k=-HALF;k<=HALF;k++){const s=sum.get(iso(shift(d,n)+k*DAY));if(s)v.push(s[0]/s[1])}return v.length>=8?mean(v):null}).filter(v=>v!=null);
+      if(yrs.length>=3){map[iso(d)]=mean(yrs);used=Math.min(used,yrs.length)}
+    }
+    if(!want.every(d=>map[d]!=null))continue;
+    const ref={map,name:`media ultimi ${used} anni`,long:false,years:ok.map(o=>Y-o.n)};
+    try{localStorage.setItem(KEY,JSON.stringify(ref))}catch(e){}
+    return ref;
+  }
+  return null;
+}
+
+/* ---- stato e calcoli ---- */
+let S=null, cur=null;
+function compute(e,ref){
+  const n=e.t.length, avg=[],lo=[],hi=[],rf=[],above=[],cnt=[];
+  const days=[...new Set(e.t.map(t=>Math.floor(t/DAY)*DAY))];
+  const refAt=t=>{                             // interpola fra i mezzogiorni, così la linea è liscia
+    if(!ref)return null;
+    const d=Math.floor((t-12*HOUR)/DAY)*DAY, a=ref.map[iso(d)], b=ref.map[iso(d+DAY)];
+    if(a==null)return b??null; if(b==null)return a;
+    return a+(b-a)*(t-12*HOUR-d)/DAY;
+  };
+  for(let i=0;i<n;i++){
+    const v=e.m.map(m=>m[i]).filter(x=>x!=null), r=refAt(e.t[i]);
+    avg.push(mean(v));lo.push(Math.min(...v));hi.push(Math.max(...v));rf.push(r);cnt.push(v.length);above.push(r==null?null:v.filter(x=>x>r).length);
+  }
+  const daily=days.map(d=>{
+    const ix=e.t.map((t,i)=>i).filter(i=>Math.floor(e.t[i]/DAY)*DAY===d);
+    const mem=e.m.map(m=>ix.map(i=>m[i]).filter(v=>v!=null)).filter(a=>a.length).map(mean);
+    const r=ref?mean(ix.map(i=>rf[i])):null, av=mean(mem);
+    return {d,av,r,an:r==null?null:av-r,up:r==null?null:mem.filter(v=>v>r).length,n:mem.length,open:quant(mem,.9)-quant(mem,.1)};
+  });
+  return {...e,n,avg,lo,hi,rf,above,cnt,daily,ref};
+}
+
+/* ---- grafico ---- */
+const G={};
+function geom(){
+  const b=$('plot').getBoundingClientRect(), W=b.width,H=b.height,L=34,R=6,T=8,B=36;
+  const all=[...S.lo,...S.hi,...S.rf.filter(v=>v!=null),0];
+  const y0=Math.floor((Math.min(...all)-1)/5)*5, y1=Math.ceil((Math.max(...all)+1)/5)*5;
+  const t0=S.t[0], t1=S.t[S.n-1];
+  Object.assign(G,{W,H,L,R,T,B,y0,y1,t0,t1,X:t=>L+(t-t0)/(t1-t0)*(W-L-R),Y:v=>T+(y1-v)/(y1-y0)*(H-T-B)});
+}
+function base(){                               // tutto tranne il cursore, disegnato una volta sola
+  geom();
+  const {W,H,L,R,B,X,Y}=G, r=Math.min(3,devicePixelRatio||1), c=document.createElement('canvas');
+  c.width=Math.round(W*r);c.height=Math.round(H*r);
+  const g=c.getContext('2d');g.scale(r,r);
+  g.font='11px "Chivo Mono",monospace';g.textBaseline='middle';
+  for(let v=G.y0;v<=G.y1;v+=5){
+    g.strokeStyle='#22304a';g.lineWidth=1;g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();
+    g.fillStyle='#9fb1ca';g.textAlign='right';g.fillText(String(v).replace('-','−'),L-7,Y(v));
+  }
+  const step=(W-L-R)/S.daily.length<26?2:1;
+  g.textAlign='center';
+  S.daily.forEach(({d},i)=>{
+    const x=X(d), wd=new Date(d).getUTCDay(), xe=Math.min(X(d+DAY),W-R);
+    if(i){g.strokeStyle='#1b2740';g.beginPath();g.moveTo(x,G.T);g.lineTo(x,H-B);g.stroke()}
+    const m=X(d+12*HOUR);
+    if(i%step===0&&m<W-R-6&&xe-x>8){g.fillStyle=wd===0||wd===6?'#e9eff8':'#9fb1ca';
+      g.fillText(fmt(d,{weekday:'narrow'}).toUpperCase(),m,H-B+13);g.fillText(new Date(d).getUTCDate(),m,H-B+27)}
+  });
+  // spaghi: i segmenti dello stesso colore vanno in un solo tracciato
+  const buck=new Map();
+  for(const m of S.m)for(let i=1;i<S.n;i++){
+    if(m[i]==null||m[i-1]==null)continue;
+    const a=S.rf[i]==null?null:(m[i]+m[i-1]-S.rf[i]-S.rf[i-1])/2, k=a==null?'x':Math.max(-16,Math.min(16,Math.round(a*2)));
+    if(!buck.has(k))buck.set(k,new Path2D());
+    const p=buck.get(k);p.moveTo(X(S.t[i-1]),Y(m[i-1]));p.lineTo(X(S.t[i]),Y(m[i]));
+  }
+  g.lineWidth=1;g.lineCap='round';
+  for(const [k,p] of [...buck].sort((a,b)=>Math.abs(a[0]||0)-Math.abs(b[0]||0))){g.strokeStyle=rgb(tone(k==='x'?null:k/2),.62);g.stroke(p)}
+  const curve=(arr,col,w,dash=[])=>{g.beginPath();let on=false;arr.forEach((v,i)=>{if(v==null){on=false;return}on?g.lineTo(X(S.t[i]),Y(v)):g.moveTo(X(S.t[i]),Y(v));on=true});g.setLineDash(dash);g.strokeStyle=col;g.lineWidth=w;g.lineJoin='round';g.stroke();g.setLineDash([])};
+  g.strokeStyle='#7fe3ff';g.lineWidth=1.5;g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
+  curve(S.avg,'#0c1320',6);curve(S.avg,'#ffffff',3);
+  if(S.ref){curve(S.rf,'#0c1320',4);curve(S.rf,'#f2c14e',2,[6,4])}
+  G.base=c;G.r=r;
+}
+function paint(){
+  const cv=$('cv');cv.width=G.base.width;cv.height=G.base.height;
+  const g=cv.getContext('2d');g.drawImage(G.base,0,0);g.scale(G.r,G.r);
+  const x=G.X(S.t[cur]);
+  g.strokeStyle='#e9eff8';g.lineWidth=1;g.beginPath();g.moveTo(x,G.T);g.lineTo(x,G.H-G.B);g.stroke();
+  g.fillStyle='#fff';g.strokeStyle='#0c1320';g.lineWidth=2;g.beginPath();g.arc(x,G.Y(S.avg[cur]),5,0,7);g.fill();g.stroke();
+  const i=cur,a=S.rf[i]==null?null:S.avg[i]-S.rf[i];
+  $('read').innerHTML=`<span class="when">${fmt(S.t[i],{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}</span>`+
+    `<span>media <b>${nf(S.avg[i])}°</b></span>`+(a==null?'':`<span>scarto <b style="color:${rgb(tone(a).map(v=>Math.min(255,v+40)))}">${sgn(a)}°</b></span>`)+
+    `<span>da <b>${nf(S.lo[i])}°</b> a <b>${nf(S.hi[i])}°</b></span>`+(a==null?'':`<span>sopra <b>${S.above[i]}/${S.cnt[i]}</b></span>`);
+  const d=Math.floor(S.t[i]/DAY)*DAY;
+  document.querySelectorAll('.day').forEach(e=>e.classList.toggle('sel',+e.dataset.d===d));
+}
+function setCur(t){let b=0;S.t.forEach((x,i)=>{if(Math.abs(x-t)<Math.abs(S.t[b]-t))b=i});if(b!==cur){cur=b;paint()}}
+const pick=e=>{if(!S)return;const x=e.clientX-$('plot').getBoundingClientRect().left;setCur(G.t0+(x-G.L)/(G.W-G.L-G.R)*(G.t1-G.t0))};
+$('plot').addEventListener('pointerdown',pick);
+$('plot').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.pressure>0||e.buttons)pick(e)});
+
+/* ---- riquadri ---- */
+function panels(){
+  const has=!!S.ref, D=S.daily;
+  $('trendBox').hidden=!has;$('refLeg').hidden=$('rampLeg').hidden=!has;
+  if(has)$('refLeg').lastChild.textContent=S.ref.name;
+  $('trend').innerHTML=!has?'':[[0,5],[5,10],[10,15]].map(([a,b])=>{
+    const g=D.slice(a,b);if(!g.length)return '';
+    const an=mean(g.map(x=>x.an)), op=mean(g.map(x=>x.open));
+    return `<div><div class="k">${fmt(g[0].d,new Date(g[0].d).getUTCMonth()===new Date(g[g.length-1].d).getUTCMonth()?{day:'numeric'}:{day:'numeric',month:'short'})}–${fmt(g[g.length-1].d,{day:'numeric',month:'short'})}</div><div class="v" style="color:${rgb(tone(an).map(v=>Math.min(255,v+45)))}">${sgn(an)}°</div><div class="s">apertura ${nf(op,0)}°</div></div>`}).join('');
+  $('days').innerHTML=D.map(x=>{
+    const c=tone(x.an), bg=x.an==null?'':`style="background:${rgb(c.map((v,i)=>Math.round([24,35,56][i]+(v-[24,35,56][i])*.42)))}"`;
+    return `<button class="day" data-d="${x.d}" ${bg}><span class="d">${fmt(x.d,{weekday:'short'})} ${new Date(x.d).getUTCDate()}</span><span class="a">${x.an==null?nf(x.av)+'°':sgn(x.an)+'°'}</span><span class="n">${x.an==null?'media':x.up+' su '+x.n}</span></button>`}).join('');
+  document.querySelectorAll('.day').forEach(b=>b.onclick=()=>{setCur(+b.dataset.d+12*HOUR);$('chartBox').scrollIntoView({behavior:'smooth',block:'nearest'})});
+  $('daysNote').hidden=!has;
+  $('refNote').textContent=!has?'La media di riferimento non è disponibile in questo momento: le linee restano grigie e qui vedi la temperatura media prevista.'
+    :S.ref.long?`Riferimento: ${S.ref.name} a 850 hPa per Jalmicco, valori per decade letti dal grafico di Wetterzentrale (circa ±0,2°).`
+    :`Riferimento: ${S.ref.name} a 850 hPa, ±${HALF} giorni attorno alla data, da archivio di previsioni Open-Meteo. È una media breve e recente, quindi più calda e meno stabile di una trentennale.`;
+}
+function show(e,ref){
+  const keep=S&&cur!=null?S.t[cur]:romeNow();
+  S=compute(e,ref);cur=null;
+  $('chartBox').hidden=$('daysBox').hidden=false;$('errBox').hidden=true;
+  panels();base();setCur(keep);
+}
+let busy=false,lastOk=0;
+async function refresh(){
+  if(busy)return;busy=true;$('dot').className='dot wait';
+  try{
+    const e=await loadEnsemble();
+    const days=[...new Set(e.t.map(t=>Math.floor(t/DAY)*DAY))];
+    let ref=tableRef(days);
+    if(!ref){if(!S)show(e,null);if(!S.ref)$('refNote').textContent='Calcolo la media di riferimento…';ref=await archiveRef(days)}
+    show(e,ref);lastOk=Date.now();
+    $('dot').className='dot';$('updated').textContent='agg. '+fmt(romeNow(),{hour:'2-digit',minute:'2-digit'});
+  }catch(err){
+    $('dot').className='dot err';$('updated').textContent=S?'dati non aggiornati':'errore';
+    $('errBox').hidden=false;$('errMsg').textContent='Non riesco a leggere gli scenari da Open-Meteo ('+err.message+'). Controlla la connessione e riprova.';
+  }finally{busy=false}
+}
+$('retry').onclick=refresh;
+const due=()=>{if(!document.hidden&&Date.now()-lastOk>HOUR)refresh()};
+document.addEventListener('visibilitychange',due);setInterval(due,5*60000);
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
+if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});
+refresh();
+</script>
+</body>
+</html>
