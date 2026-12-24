@@ -117,6 +117,26 @@ const CLIMA850={
   '12-3':-0.5,   // da 24-31 dicembre
   '01-1':-0.7,   // da 1-7 gennaio
 };
+// La stessa linea punto per punto, dove l'ho già letta: valori alle 01, 07, 13 e 19 (misurati sui grafici ECMWF e GFS).
+const CLIMA850_6H={
+  '12-24':[1.2,1.2,1.3,1.1],
+  '12-25':[0.6,0.7,0.7,0.1],
+  '12-26':[-0.3,-0.3,0.0,0.2],
+  '12-27':[-0.4,-0.6,-0.7,-0.7],
+  '12-28':[-1.2,-1.2,-1.0,-1.2],
+  '12-29':[-1.5,-1.5,-1.2,-1.2],
+  '12-30':[-1.7,-1.4,-1.4,-1.1],
+  '12-31':[-1.2,-0.9,-0.6,-0.5],
+  '01-01':[-0.7,-0.6,-0.2,-0.4],
+  '01-02':[-0.9,-1.2,-1.0,-0.9],
+  '01-03':[-0.8,-1.2,-1.1,-1.3],
+  '01-04':[-1.6,-1.4,-1.2,-1.2],
+  '01-05':[-1.1,-0.8,-0.5,-0.7],
+  '01-06':[-0.7,-0.7,-0.2,0.2],
+  '01-07':[0.2,0.1,0.4,0.2],
+  '01-08':[-0.2,0.0,0.0,0.4],
+  '01-09':[0.1,0.4,0.6,null],
+};
 const CLIMA850_NOME='media 1991-2020';
 
 const MODELS={
@@ -202,6 +222,11 @@ function tableRef(days){                      // dalla tabella CLIMA850, interpo
   }
   return {map:out,name:CLIMA850_NOME,long:true};
 }
+function ref6h(t){                             // media 1991-2020 all'ora t, null dove manca
+  const at=k=>{const r=CLIMA850_6H[iso(k).slice(5)];return r?r[(new Date(k).getUTCHours()-1)/6]??null:null};
+  const k=Math.floor((t-HOUR)/(6*HOUR))*6*HOUR+HOUR, a=at(k), b=at(k+6*HOUR);
+  return a==null?b:b==null?a:a+(b-a)*(t-k)/(6*HOUR);
+}
 async function archiveRef(days){              // media degli ultimi 5 anni, finestra di ±7 giorni
   const KEY='spaghi850-ref-v1', want=days.map(iso);
   try{const c=JSON.parse(localStorage.getItem(KEY)||'null');if(c&&want.every(d=>c.map[d]!=null))return c}catch(e){}
@@ -252,6 +277,7 @@ function compute(e,ref){
   const days=[...new Set(e.t.map(t=>Math.floor(t/DAY)*DAY))];
   const refAt=t=>{                             // interpola fra i mezzogiorni, così la linea è liscia
     if(!ref)return null;
+    if(ref.long){const v=ref6h(t);if(v!=null)return v}
     const d=Math.floor((t-12*HOUR)/DAY)*DAY, a=ref.map[iso(d)], b=ref.map[iso(d+DAY)];
     if(a==null)return b??null; if(b==null)return a;
     return a+(b-a)*(t-12*HOUR-d)/DAY;
@@ -373,7 +399,7 @@ function panels(){
   bindDays();
   $('daysNote').hidden=!has;
   $('refNote').textContent=!has?'La media di riferimento non è disponibile in questo momento: le linee restano grigie e qui vedi la temperatura media prevista.'
-    :S.ref.long?`Riferimento: ${S.ref.name} a 850 hPa per Jalmicco, valori per decade letti dal grafico di Wetterzentrale (circa ±0,2°).`
+    :S.ref.long?`Riferimento: ${S.ref.name} a 850 hPa per Jalmicco, letta dai grafici di Wetterzentrale (circa ±0,1°).`
     :`Riferimento: ${S.ref.name} a 850 hPa, ±${HALF} giorni attorno alla data, da archivio di previsioni Open-Meteo. È una media breve e recente, quindi più calda e meno stabile di una trentennale.`;
 }
 function show(e,ref){
