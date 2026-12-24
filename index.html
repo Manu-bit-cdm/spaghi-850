@@ -179,17 +179,23 @@ function wet(v){
 const CLASSES=[0,1,2,3,5,7,10,15,20,25,32,40,50,60,75,90,120];
 
 /* ---- dati ---- */
-async function getJSON(url){
-  let r;
-  for(let k=0;;k++){                                       // se la rete inciampa riprova da sola, due volte
-    try{r=await fetch(url);break}catch(e){if(k===2)throw e;await new Promise(ok=>setTimeout(ok,800*(k+1)))}
+class NetError extends Error{}
+async function getJSON(url,tries=3,wait=12000){
+  for(let k=1;;k++){                                       // rete assente o risposta che non arriva: riprova da sola
+    const stop=new AbortController(), clock=setTimeout(()=>stop.abort(),wait);
+    let r,j;
+    try{r=await fetch(url,{signal:stop.signal});j=await r.text()}
+    catch(e){
+      if(k>=tries)throw new NetError(stop.signal.aborted?'non risponde':'rete non raggiungibile');
+      await new Promise(ok=>setTimeout(ok,800*k));continue;
+    }finally{clearTimeout(clock)}
+    try{j=JSON.parse(j)}catch(e){j=null}
+    if(!r.ok||!j||j.error)throw new Error((j&&j.reason)||('errore '+r.status));
+    return j;
   }
-  const j=await r.json().catch(()=>null);
-  if(!r.ok||!j||j.error)throw new Error((j&&j.reason)||('errore '+r.status));
-  return j;
 }
 async function loadRun(model){                     // da quale corsa vengono i dati
-  const j=await getJSON(`https://ensemble-api.open-meteo.com/data/${MODELS[model].meta}/static/meta.json`);
+  const j=await getJSON(`https://ensemble-api.open-meteo.com/data/${MODELS[model].meta}/static/meta.json`,2,5000);
   if(!j.last_run_initialisation_time)throw new Error('corsa non indicata');
   return {init:j.last_run_initialisation_time*1000,end:j.data_end_time*1000,every:(j.update_interval_seconds||21600)*1000};
 }
@@ -200,7 +206,7 @@ async function loadEnsemble(model,v){
       const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${LAT}&longitude=${LON}&hourly=${VARS[v]}&models=${id}&forecast_days=15&timezone=${encodeURIComponent(TZ)}`);
       if(Object.keys(j.hourly).filter(k=>k.startsWith(VARS[v])&&j.hourly[k].some(x=>x!=null)).length>=10){h=j.hourly;off=(j.utc_offset_seconds??3600)*1000;break}
       err=new Error('nessuno scenario disponibile');
-    }catch(e){err=e;if(e instanceof TypeError)break}      // TypeError: manca la rete, inutile riprovare
+    }catch(e){err=e;if(e instanceof NetError)break}        // manca la rete: inutile provare l'altro nome
   }
   if(!h)throw err;
   const all=Object.keys(h).filter(k=>k.startsWith(VARS[v])).map(k=>h[k]).filter(a=>a.some(x=>x!=null));
