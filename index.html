@@ -54,6 +54,16 @@ main.load .card{opacity:.4}
 .plot.tall{height:450px}
 @media(min-width:760px){.plot{height:440px}.plot.tall{height:540px}}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rel{margin:12px 6px 0 34px}
+.rel .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:.74rem;color:var(--mut);margin-bottom:6px}
+.rel .top b{color:var(--txt);font-weight:600}
+.rel .key{display:inline-flex;gap:10px}
+.rel .key span{display:inline-flex;align-items:center;gap:5px}
+.rel .key i{width:9px;height:9px;border-radius:50%}
+.rel .row{position:relative;margin-top:5px}
+.rel .row small{position:absolute;right:100%;margin-right:6px;font-size:.68rem;line-height:16px;color:var(--mut)}
+.rel .strip{position:relative;height:16px;border-radius:5px;overflow:hidden}
+.rel .strip em{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0c1320}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;font-size:.74rem;color:var(--mut)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .ramp{width:92px;height:8px;border-radius:4px}
@@ -96,6 +106,7 @@ footer a{color:var(--rain)}
     <h2 id="chartH"></h2>
     <div class="read" id="read" aria-live="polite"></div>
     <div class="plot" id="plot"><canvas id="cv" role="img" aria-label="Grafico degli scenari per i prossimi 15 giorni"></canvas></div>
+    <div class="rel" id="rel"></div>
     <div class="legend">
       <span id="rampLeg"><i class="mono" style="font-style:normal" id="rampA"></i><i class="ramp" id="ramp"></i><i class="mono" style="font-style:normal" id="rampB"></i></span>
       <span><i class="ln"></i>media scenari</span><span id="refLeg"><i class="ln ref"></i>riferimento</span><span id="zeroLeg"><i class="ln zero"></i>0 °C</span>
@@ -105,6 +116,7 @@ footer a{color:var(--rain)}
     <h2 id="daysH"></h2><div class="days" id="days"></div>
     <p class="note" id="daysNote"></p>
     <p class="note" id="refNote"></p>
+    <p class="note" id="relNote"></p>
   </section>
 </main>
 <footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · modello <span id="modelName"></span></footer>
@@ -399,6 +411,8 @@ function paint(){
     `<span>media <b>${nf(S.avg[i])}°</b></span>`+(a==null?'':`<span>scarto <b style="color:${rgb(tone(a).map(v=>Math.min(255,v+40)))}">${sgn(a)}°</b></span>`)+
     `<span>da <b>${nf(S.lo[i])}°</b> a <b>${nf(S.hi[i])}°</b></span>`+(a==null?'':`<span>sopra <b>${S.above[i]}/${S.cnt[i]}</b></span>`)+rainRead(S.t[i]));
   const d=Math.floor((S.t[i]-(S.v==='p'&&i?1:0))/DAY)*DAY;     // in pioggia la mezzanotte chiude il giorno
+  $('read').insertAdjacentHTML('beforeend',relRead(d));
+  const at=(S.t[i]-G.t0)/(G.t1-G.t0)*100;document.querySelectorAll('.strip em').forEach(e=>e.style.left=at+'%');
   document.querySelectorAll('.day').forEach(e=>e.classList.toggle('sel',+e.dataset.d===d));
 }
 function rainRead(t){
@@ -411,6 +425,27 @@ function setCur(t){let b=0;S.t.forEach((x,i)=>{if(Math.abs(x-t)<Math.abs(S.t[b]-
 const pick=e=>{if(!S)return;const x=e.clientX-$('plot').getBoundingClientRect().left;setCur(G.t0+(x-G.L)/(G.W-G.L-G.R)*(G.t1-G.t0))};
 $('plot').addEventListener('pointerdown',pick);
 $('plot').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.pressure>0||e.buttons)pick(e)});
+
+/* ---- affidabilità: quanto gli scenari vanno d'accordo, 1 = alta, 0 = bassa ---- */
+const relT=x=>Math.min(1,Math.max(0,(8-x.open)/6));          // apertura fino a 2° verde, da 8° rosso
+const relP=x=>Math.abs(2*x.up/x.n-1);                        // tutti d'accordo su pioggia sì/no = verde, metà e metà = rosso
+const relWord=k=>k>=2/3?'alta':k>=1/3?'media':'bassa';
+const relCol=k=>{const c=[[239,74,67],[242,193,78],[53,196,106]],i=k<.5?0:1,f=(k-i*.5)*2;return rgb(c[i].map((n,j)=>Math.round(n+(c[i+1][j]-n)*f)))};
+const relRows=()=>S.v==='t'?[['temperatura',S.daily,relT]]:S.v==='p'?[['pioggia',S.daily,relP]]:[['temperatura',S.daily,relT],['pioggia',S.pe.daily,relP]];
+function relBar(){
+  const pos=d=>Math.min(100,Math.max(0,(d+12*HOUR-G.t0)/(G.t1-G.t0)*100)).toFixed(1);
+  $('rel').innerHTML='<div class="top"><b>Affidabilità</b><span class="key">'+[[1,'alta'],[.5,'media'],[0,'bassa']].map(([k,w])=>`<span><i style="background:${relCol(k)}"></i>${w}</span>`).join('')+'</span></div>'+
+    relRows().map(([n,D,f],i,a)=>`<div class="row">${a.length>1?'<small>'+(i?'mm':'°C')+'</small>':''}<div class="strip" role="img" aria-label="affidabilità ${n}" style="background:linear-gradient(90deg,${D.map(x=>relCol(f(x))+' '+pos(x.d)+'%').join(',')})"><em></em></div></div>`).join('');
+  $('relNote').textContent='Affidabilità: quanto gli scenari vanno d\'accordo fra loro. '+
+    (S.v!=='p'?'Temperatura: verde se 8 scenari su 10 stanno entro 2°, rosso da 8° in su. ':'')+
+    (S.v!=='t'?'Pioggia: verde se quasi tutti danno, o quasi nessuno dà, almeno 1 mm nel giorno; rosso se sono divisi a metà. ':'')+
+    'Scenari d\'accordo possono comunque sbagliare tutti insieme.';
+}
+function relRead(d){
+  const w=relRows().map(([n,D,f])=>{const x=D.find(q=>q.d===d);return x&&[n,relWord(f(x)),relCol(f(x))]}).filter(Boolean);
+  if(!w.length)return '';
+  return '<span class="when">affidabilità del giorno: '+w.map(([n,t,c])=>(w.length>1?n+' ':'')+`<b style="color:${c}">${t}</b>`).join(', ')+'</span>';
+}
 
 /* ---- riquadri ---- */
 const mix=(c,k)=>`style="background:${rgb([24,35,56].map((n,i)=>Math.round(n+(c[i]-n)*k)))}"`;
@@ -465,7 +500,7 @@ function show(parts,v){
   }
   $('plot').classList.toggle('tall',v==='c');
   $('chartBox').hidden=$('daysBox').hidden=false;$('errBox').hidden=true;$('main').classList.remove('load');
-  panels();base();setCur(keep);
+  panels();base();relBar();setCur(keep);
 }
 let M='ifs',V='t',job=0,refKeep=null;
 try{const c=JSON.parse(localStorage.getItem('spaghi850-scelta')||'{}');if(MODELS[c.m])M=c.m;if('tpc'.includes(c.v||'-'))V=c.v}catch(e){}
