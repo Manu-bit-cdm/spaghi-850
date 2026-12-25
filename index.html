@@ -239,9 +239,9 @@ async function getJSON(url,tries=3,wait=12000){
   for(let k=1;;k++){                                       // rete assente o risposta che non arriva: riprova da sola
     const stop=new AbortController(), clock=setTimeout(()=>stop.abort(),wait);
     let r,j;
-    try{r=await fetch(url,{signal:stop.signal});j=await r.text()}
+    try{r=await fetch(url,{signal:stop.signal});j=await r.text();if(r.status>=500)throw new Error('servizio')}
     catch(e){
-      if(k>=tries)throw new NetError(stop.signal.aborted?'non risponde':'rete non raggiungibile');
+      if(k>=tries)throw new NetError(r&&r.status>=500?'servizio momentaneamente in difficoltà':stop.signal.aborted?'non risponde':'rete non raggiungibile');
       await new Promise(ok=>setTimeout(ok,800*k));continue;
     }finally{clearTimeout(clock)}
     try{j=JSON.parse(j)}catch(e){j=null}
@@ -581,7 +581,7 @@ function panels(){
     return `<button class="day" data-d="${x.d}" ${bg}><span class="d">${fmt(x.d,{weekday:'short'})} ${new Date(x.d).getUTCDate()}</span><span class="a">${x.an==null?nf(x.av)+'°':sgn(x.an)+'°'}</span><span class="n">${S.v==='c'?mm((S.pe.daily.find(q=>q.d===x.d)||{av:0}).av)+' mm':x.an==null?'media':x.up+' su '+x.n}</span></button>`}).join('');
   bindDays();
   $('daysNote').hidden=!has;
-  $('refNote').textContent=!has?'La media di riferimento non è disponibile in questo momento: le linee restano grigie e qui vedi la temperatura media prevista.'
+  $('refNote').textContent=!has&&S.wait?'Sto ancora calcolando la media di riferimento di questa località: appena è pronta le linee si colorano.':!has?'La media di riferimento non è disponibile in questo momento: le linee restano grigie e qui vedi la temperatura media prevista.'
     :S.ref.two?`Riferimento: ${S.ref.name} a 2 metri, ora per ora, ±${HALF} giorni attorno alla data, dall'archivio ${S.ref.src} (Copernicus) per ${L.n}.${L===HOME?' Non è la media della tua stazione.':''} Gli scenari ICON a 850 hPa non sono disponibili su Open-Meteo.`
     :S.ref.long?`Riferimento: ${S.ref.name} a 850 hPa ${L===HOME?'per Jalmicco':'della zona di Jalmicco, che a questa quota vale anche qui'}, letta dai grafici di Wetterzentrale (circa ±0,1°).${S.ref.est?' Dal '+fmt(S.ref.est,{day:'numeric',month:'long'})+' è una stima, in attesa dei valori nuovi.':''}`
     :`Riferimento: ${S.ref.name} a 850 hPa per ${L.n}, ±${HALF} giorni attorno alla data, da archivio di previsioni Open-Meteo. È una media breve e recente, quindi più calda e meno stabile di una trentennale.`;
@@ -590,7 +590,7 @@ function panels(){
 function show(parts,v){
   const [{e,ref},rainPart]=parts;
   const keep=S&&cur!=null&&(S.v===v||S.v!=='p'&&v!=='p')?S.t[cur]:v==='p'?e.t[e.t.length-1]:romeNow();
-  S=compute(e,ref);S.v=v;cur=null;
+  S=compute(e,ref);S.v=v;S.at=L.id;S.wait=parts[0].wait;cur=null;
   if(v==='c'){
     const b=rainPart.e.b, col=i=>b.m.map(m=>m[i]);
     S.pe=computeP(rainPart.e);S.b={...b,avg:b.t.map((_,i)=>mean(col(i))),up:b.t.map((_,i)=>col(i).filter(x=>x>=1).length)};
@@ -624,7 +624,7 @@ async function part(m,v,p){                        // scarica una variabile, con
   const key=p.id+'|'+m+v;if(fresh(store[key]))return store[key];
   const [e,run]=await Promise.all([loadEnsemble(m,v,p),loadRun(m).catch(()=>null)]);
   runs[m]=run;
-  let ref=null;
+  let ref=null,wait=false;
   if(v==='t'){
     const days=[...new Set(e.t.map(t=>Math.floor(t/DAY)*DAY))];
     ref=e.two?ground(days,p):(near(p)&&tableRef(days))||covers(getRef('850',p),days);
@@ -632,14 +632,15 @@ async function part(m,v,p){                        // scarica una variabile, con
     if(!ref&&Date.now()>(pause[id]||0)){           // la prima volta la media chiede un attimo: se tarda, il grafico esce prima
       const mine=jobs[id]=jobs[id]||(e.two?groundRef:archiveRef)(days,p).catch(()=>null).finally(()=>{delete jobs[id]});
       ref=await Promise.race([mine,new Promise(ok=>setTimeout(ok,5000,null))]);
+      wait=!ref;
       if(!ref)mine.then(x=>{
-        if(!x){pause[id]=Date.now()+10*60000;return}
+        if(!x)pause[id]=Date.now()+10*60000;
         const c=store[key];if(!c||c.ref)return;
-        c.ref=x;const now=needs(M,V);if(now.includes(key)&&seen===now.join()&&now.every(k=>store[k]))show(now.map(k=>store[k]),V);
+        c.ref=x;c.wait=false;const now=needs(M,V);if(now.includes(key)&&seen===now.join()&&now.every(k=>store[k]))show(now.map(k=>store[k]),V);
       });
     }
   }
-  return store[key]={e,ref,ms:Date.now(),at:fmt(romeNow(),{hour:'2-digit',minute:'2-digit'})};
+  return store[key]={e,ref,wait,ms:Date.now(),at:fmt(romeNow(),{hour:'2-digit',minute:'2-digit'})};
 }
 let fails=0,again=0,seen='';
 async function refresh(){
@@ -651,7 +652,13 @@ async function refresh(){
     if(done().every(Boolean)){                   // ci sono dati di prima: restano visibili mentre arrivano i nuovi
       if(seen!==tag){show(done(),v);runLine(m);seen=tag}
       $('updated').textContent='dati delle '+done()[0].at+', aggiorno…';
-    }else{$('updated').textContent='carico…';$('main').classList.add('load');$('run').hidden=true}
+    }else{
+      $('updated').textContent='carico…';$('main').classList.add('load');$('run').hidden=true;
+      if(!S||S.at!==p.id){                       // mai i dati di un posto sotto il nome di un altro
+        S=null;seen='';$('trendBox').hidden=$('chartBox').hidden=$('daysBox').hidden=true;
+        $('run').hidden=false;$('run').textContent='Carico gli scenari per '+p.n+'…';
+      }
+    }
   }
   try{
     const parts=await Promise.all(keys.map(k=>part(m,k.slice(-1),p)));
@@ -665,7 +672,7 @@ async function refresh(){
     if(!document.hidden)again=setTimeout(refresh,Math.min(60000,3000*2**(fails-1)));
     const old=done().every(Boolean);
     if(old){if(seen!==tag){show(done(),v);runLine(m);seen=tag}$('updated').textContent='dati delle '+done()[0].at+(fails<4?', riprovo…':'')}
-    else{S=null;seen='';$('trendBox').hidden=$('chartBox').hidden=$('daysBox').hidden=true;$('updated').textContent=fails<4?'riprovo…':'errore'}
+    else{S=null;seen='';$('run').hidden=true;$('trendBox').hidden=$('chartBox').hidden=$('daysBox').hidden=true;$('updated').textContent=fails<4?'riprovo…':'errore'}
     const tell=fails>=(old?4:2);                 // l'avviso compare solo se il problema dura
     $('dot').className=tell?'dot err':'dot wait';$('errBox').hidden=!tell;
     $('errMsg').textContent=`Non riesco a leggere gli scenari ${MODELS[m].short} da Open-Meteo (${err.message}). Continuo a riprovare da sola.`+(old?' Intanto vedi i dati delle '+done()[0].at+'.':' Controlla la connessione.');
@@ -710,6 +717,7 @@ function list(items,msg){
 }
 async function search(q,enter){
   const me=++ask, own=q.length>1&&'jalmicco'.startsWith(q.toLowerCase())?[HOME]:[];
+  if(!hits.length)list(own,'Cerco…');
   try{
     const j=await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=it`,2,6000);
     if(me!==ask)return;
