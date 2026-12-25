@@ -73,7 +73,20 @@ main.load .card{opacity:.4}
 .plot{position:relative;height:340px;touch-action:pan-y}
 .plot.tall{height:450px}
 @media(min-width:760px){.plot{height:440px}.plot.tall{height:540px}}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block} 
+.kind{margin:12px 6px 0 34px}
+.kind .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:.74rem;color:var(--mut);margin-bottom:6px}
+.kind .top b{color:var(--txt);font-weight:600}
+.kind .key{display:flex;flex-wrap:wrap;gap:4px 10px}
+.kind .key span{display:inline-flex;align-items:center;gap:5px}
+.kind .key i{width:9px;height:9px;border-radius:2px}
+.kind .row{position:relative}
+.kind .row small{position:absolute;right:100%;margin-right:7px;font:.68rem 'Chivo Mono',monospace;color:var(--mut)}
+.kind .bars{position:relative;height:64px;border-radius:5px;overflow:hidden;background:#1b2740}
+.kind .bars s{display:block;flex:none}
+.kind .bars u{position:absolute;top:0;bottom:0;display:flex;flex-direction:column-reverse;border-right:1px solid var(--panel)}
+.kind .bars em{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0c1320}
+.day .f{display:block;font-size:.72rem;font-weight:600;margin-top:3px}
 .rel{margin:12px 6px 0 34px}
 .rel .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:.74rem;color:var(--mut);margin-bottom:6px}
 .rel .top b{color:var(--txt);font-weight:600}
@@ -136,6 +149,7 @@ footer a{color:var(--rain)}
     <h2 id="chartH"></h2>
     <div class="read" id="read" aria-live="polite"></div>
     <div class="plot" id="plot"><canvas id="cv" role="img" aria-label="Grafico degli scenari per i prossimi giorni"></canvas></div>
+    <div class="kind" id="kind" hidden></div>
     <div class="rel" id="rel"></div>
     <div class="legend">
       <span id="rampLeg"><i class="mono" style="font-style:normal" id="rampA"></i><i class="ramp" id="ramp"></i><i class="mono" style="font-style:normal" id="rampB"></i></span>
@@ -146,6 +160,7 @@ footer a{color:var(--rain)}
     <h2 id="daysH"></h2><div class="days" id="days"></div>
     <p class="note" id="daysNote"></p>
     <p class="note" id="refNote"></p>
+    <p class="note" id="kindNote" hidden></p>
     <p class="note" id="relNote"></p>
   </section>
 </main>
@@ -194,15 +209,17 @@ const MODELS={
 const varOf=(m,v)=>v==='p'?'precipitation':MODELS[m].two?'temperature_2m':'temperature_850hPa';
 
 /* ---- località ---- */
-const spot=(n,s,lat,lon,x={})=>({n,s,lat:+(+lat).toFixed(2),lon:+(+lon).toFixed(2),get id(){return this.lat+','+this.lon},...x});
+const spot=(n,s,lat,lon,x={})=>({n,s,lat:+(+lat).toFixed(4),lon:+(+lon).toFixed(4),h:null,get id(){return +this.lat.toFixed(2)+','+ +this.lon.toFixed(2)},...x});
+const high=h=>h!=null&&h!==''&&isFinite(h)&&h>-450&&h<8900?Math.round(h):null;   // quota in metri, null se non la so
+const geo=p=>`latitude=${p.lat}&longitude=${p.lon}`+(p.h==null?'':'&elevation='+p.h);
 const HOME=spot('Jalmicco','Palmanova, Friuli-Venezia Giulia',45.91,13.36);
 const km=(a,b)=>{const k=Math.PI/180,x=(a.lon-b.lon)*k*Math.cos((a.lat+b.lat)/2*k),y=(a.lat-b.lat)*k;return Math.hypot(x,y)*6371};
 const near=p=>km(p,HOME)<=50;                    // a 850 hPa entro 50 km vale la media letta per Jalmicco
 const valid=p=>p&&typeof p.n==='string'&&p.n.trim()&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
 let L=HOME, recent=[];
-try{recent=JSON.parse(localStorage.getItem('spaghi850-luoghi')||'[]').filter(valid).slice(0,5).map(p=>spot(p.n,p.s||'',p.lat,p.lon))}catch(e){}
+try{recent=JSON.parse(localStorage.getItem('spaghi850-luoghi')||'[]').filter(valid).slice(0,5).map(p=>spot(p.n,p.s||'',p.lat,p.lon,{h:high(p.h)}))}catch(e){}
 {const u=new URLSearchParams(location.search), p={n:(u.get('loc')||'').slice(0,60),lat:parseFloat(u.get('lat')),lon:parseFloat(u.get('lon'))};
-  if(valid(p)){const x=spot(p.n,'',p.lat,p.lon);L=x.id===HOME.id?HOME:x}}
+  if(valid(p)){const x=spot(p.n,'',p.lat,p.lon,{h:high(u.get('h'))});L=x.id===HOME.id?HOME:x}}
 
 const $=id=>document.getElementById(id);
 const nf=(v,d=1)=>v.toFixed(d).replace('.',',').replace('-','−');
@@ -233,6 +250,19 @@ function wet(v){
 }
 const CLASSES=[0,1,2,3,5,7,10,15,20,25,32,40,50,60,75,90,120];
 
+/* ---- pioggia o neve ---- */
+const KIND=[['neve','#f1f6ff'],['mista','#b48cff'],['pioggia','#3d8bff'],['asciutto','#2b3a55']];
+const ramp=(v,a,b)=>Math.min(1,Math.max(0,(b-v)/(b-a)));      // 1 fino ad a, 0 da b in su
+// quanta parte della precipitazione è neve: tutta fino a 0,5° a 2 metri, niente da 2°; l'aria calda a 850 hPa la scioglie comunque
+const snowPart=(t,t850)=>ramp(t,.5,2)*(t850==null?1:ramp(t850,.5,2));
+const kind=(tot,snow,min)=>tot<min?3:snow>=tot*.8?0:snow<=tot*.2?2:1;
+function percent(n){                             // percentuali intere che sommano sempre a 100
+  const tot=n.reduce((a,b)=>a+b,0), x=n.map(v=>v/tot*100), f=x.map(Math.floor);
+  let left=100-f.reduce((a,b)=>a+b,0);
+  x.map((v,i)=>[v-f[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){f[i]++;left--}});
+  return f;
+}
+
 /* ---- dati ---- */
 class NetError extends Error{}
 async function getJSON(url,tries=3,wait=12000){
@@ -255,17 +285,17 @@ async function loadRun(model){                     // da quale corsa vengono i d
   return {init:j.last_run_initialisation_time*1000,end:j.data_end_time*1000,every:(j.update_interval_seconds||21600)*1000};
 }
 async function loadEnsemble(model,v,p){
-  const name=varOf(model,v), two=!!MODELS[model].two;
+  const name=varOf(model,v), two=!!MODELS[model].two, ask=v==='t'?name:[name,'temperature_2m',...(two?[]:['temperature_850hPa'])].join();
   let h=null,err=null,off=HOUR,elev=0;
   for(const id of MODELS[model].ids){
     try{
-      const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${p.lat}&longitude=${p.lon}&hourly=${name}&models=${id}&forecast_days=15&timezone=${encodeURIComponent(TZ)}`);
+      const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?${geo(p)}&hourly=${ask}&models=${id}&forecast_days=15&timezone=${encodeURIComponent(TZ)}`);
       if(Object.keys(j.hourly).filter(k=>k.startsWith(name)&&j.hourly[k].some(x=>x!=null)).length>=10){h=j.hourly;off=(j.utc_offset_seconds??3600)*1000;elev=j.elevation||0;break}
       err=new Error('nessuno scenario disponibile');
     }catch(e){err=e;if(e instanceof NetError)break}        // manca la rete: inutile provare l'altro nome
   }
   if(!h)throw err;
-  const all=Object.keys(h).filter(k=>k.startsWith(name)).map(k=>h[k]).filter(a=>a.some(x=>x!=null));
+  const keys=Object.keys(h).filter(k=>k.startsWith(name)&&h[k].some(x=>x!=null)), all=keys.map(k=>h[k]);
   const full=i=>all.filter(m=>m[i]!=null).length>=all.length/2, time=h.time.map(parse);
   if(v==='t'){                                             // un punto ogni 3 ore
     const idx=time.map((_,i)=>i).filter(i=>i%3===0&&full(i));
@@ -277,10 +307,19 @@ async function loadEnsemble(model,v,p){
   if(from<1||end<=from)throw new Error('nessuna previsione di precipitazioni');
   const keep=[];for(let i=from;i<=end;i++)if(i%3===0||i===end)keep.push(i);
   const m=all.map(a=>{let c=0,k=0;const out=[0];for(let i=from;i<=end;i++){c+=a[i]||0;if(i===keep[k]){out.push(c);k++}}return out});
+  // quanta di quella precipitazione è neve, ora per ora e scenario per scenario
+  const snow=keys.map((k,q)=>{
+    const id=k.slice(name.length), t2=h['temperature_2m'+id], t8=elev<1300?h['temperature_850hPa'+id]:null;     // più in alto gli 850 hPa sono sottoterra
+    if(!t2||!t2.some(x=>x!=null))return null;
+    let a=null,b=null;return all[q].map((x,i)=>{a=t2[i]??a;b=t8?t8[i]??b:null;return x&&a!=null?x*snowPart(a,b):0});
+  }), typed=snow.every(Boolean);
+  const sn=typed?snow.map(a=>{let c=0,k=0;const out=[0];for(let i=from;i<=end;i++){c+=a[i];if(i===keep[k]){out.push(c);k++}}return out}):null;
   // e anche momento per momento: blocchi di 6 ore che finiscono alle 00, 06, 12 e 18 UTC
   const ends=[];for(let i=6;i<=end;i++)if((time[i]-off)%(6*HOUR)===0)ends.push(i);
   const b={t:ends.map(i=>time[i]),m:all.map(a=>ends.map(i=>{let c=0;for(let k=i-5;k<=i;k++)c+=a[k]||0;return c}))};
-  return {v,t:[time[from-1],...keep.map(i=>time[i])],m,b};
+  const six=(a,i)=>{let c=0;for(let k=i-5;k<=i;k++)c+=a[k]||0;return c};
+  if(typed)b.k=ends.map(i=>{const n=[0,0,0,0];all.forEach((a,q)=>n[kind(six(a,i),six(snow[q],i),.5)]++);return n});
+  return {v,elev,sn,t:[time[from-1],...keep.map(i=>time[i])],m,b};
 }
 function tableRef(days){                      // dalla tabella CLIMA850, interpolando fra i centri delle decadi
   const at=(y,m,d)=>{const x=new Date(Date.UTC(y,m,1)),mm=String(x.getUTCMonth()+1).padStart(2,'0');
@@ -316,7 +355,7 @@ function putRef(kind,p,ref){
   const k=`spaghi850-ref${kind}-${p.id}`;KEEP[k]=ref;
   try{
     const ids=[p,HOME,...recent].map(x=>'-'+x.id);
-    Object.keys(localStorage).filter(x=>x.startsWith('spaghi850-ref')&&!ids.some(i=>x.endsWith(i))).forEach(x=>localStorage.removeItem(x));
+    Object.keys(localStorage).filter(x=>x.startsWith('spaghi850-ref')&&(x.startsWith('spaghi850-ref2m-')||!ids.some(i=>x.endsWith(i)))).forEach(x=>localStorage.removeItem(x));
     localStorage.setItem(k,JSON.stringify(ref));
   }catch(e){}
   return ref;
@@ -331,7 +370,7 @@ async function archiveRef(days,p){              // media degli ultimi 5 anni, fi
     const got=await Promise.all(Array.from({length:YEARS},(_,k)=>k+1).map(async n=>{
       const a=shift(first,n)-HALF*DAY, b=Math.min(shift(last,n)+HALF*DAY,today-2*DAY);
       try{
-        const j=await getJSON(`https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_850hPa&models=${model}&start_date=${iso(a)}&end_date=${iso(b)}&timezone=${encodeURIComponent(TZ)}`);
+        const j=await getJSON(`https://historical-forecast-api.open-meteo.com/v1/forecast?${geo(p)}&hourly=temperature_850hPa&models=${model}&start_date=${iso(a)}&end_date=${iso(b)}&timezone=${encodeURIComponent(TZ)}`);
         const sum=new Map();
         j.hourly.time.forEach((t,i)=>{const v=j.hourly.temperature_850hPa[i];if(v==null)return;const d=t.slice(0,10),s=sum.get(d)||[0,0];s[0]+=v;s[1]++;sum.set(d,s)});
         return sum.size?{n,sum}:null;
@@ -352,7 +391,7 @@ async function archiveRef(days,p){              // media degli ultimi 5 anni, fi
 }
 
 function ground(days,p){                         // media 1991-2020 a 2 metri già calcolata, se copre questi giorni
-  const ref2=getRef('2m',p);
+  const ref2=getRef('2mq',p);
   return ref2&&[days[0]-DAY,...days,days[days.length-1]+DAY].every(d=>ref2.h[iso(d).slice(5)])?ref2:null;
 }
 async function groundRef(days,p,model='era5_land'){                // la calcola ogni 3 ore dall'archivio ERA5-Land, finestra di ±7 giorni
@@ -362,7 +401,7 @@ async function groundRef(days,p,model='era5_land'){                // la calcola
     got.push(...await Promise.all([0,1,2,3,4,5].map(async k=>{
     const s=Date.UTC(y+k,a.getUTCMonth(),a.getUTCDate());
     try{
-      const j=await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m&models=${model}&temporal_resolution=hourly_3&timezone=GMT&start_date=${iso(s-HALF*DAY)}&end_date=${iso(s+(N-1+HALF)*DAY)}`,2);
+      const j=await getJSON(`https://archive-api.open-meteo.com/v1/archive?${geo(p)}&hourly=temperature_2m&models=${model}&temporal_resolution=hourly_3&timezone=GMT&start_date=${iso(s-HALF*DAY)}&end_date=${iso(s+(N-1+HALF)*DAY)}`,2);
       const v=j.hourly.temperature_2m;
       return j.hourly.time.length===(N+2*HALF)*8&&v.every(x=>x!=null)?v:null;
     }catch(e){return null}
@@ -373,7 +412,7 @@ async function groundRef(days,p,model='era5_land'){                // la calcola
   if(ok.length<25)return null;
   const h={};
   for(let d=0;d<N;d++)h[iso(+a+d*DAY).slice(5)]=Array.from({length:8},(_,q)=>+mean(ok.map(v=>{let c=0;for(let w=0;w<=2*HALF;w++)c+=v[(d+w)*8+q];return c/(2*HALF+1)})).toFixed(2));
-  return putRef('2m',p,{h,src:model==='era5'?'ERA5':'ERA5-Land',name:ok.length===30?'media 1991-2020':`media di ${ok.length} anni fra 1991 e 2020`,two:true});
+  return putRef('2mq',p,{h,src:model==='era5'?'ERA5':'ERA5-Land',name:ok.length===30?'media 1991-2020':`media di ${ok.length} anni fra 1991 e 2020`,two:true});
 }
 function ref2At(ref,t){                        // t in ora UTC
   const k=Math.floor(t/(3*HOUR))*3*HOUR, at=x=>(ref.h[iso(x).slice(5)]||[])[new Date(x).getUTCHours()/3], a=at(k), b=at(k+3*HOUR);
@@ -389,11 +428,11 @@ const range=g=>{const a=g[0].d,z=g[g.length-1].d,o={day:'numeric',month:'short'}
 function computeP(e){
   const n=e.t.length, col=i=>e.m.map(m=>m[i]), idx=[...e.t.keys()];
   const days=whole(e.t.slice(0,-1),e.t[n-1]);
-  const span=(a,b)=>{                          // millimetri di ogni scenario fra due istanti
+  const span=(a,b,src=e.m)=>{                          // millimetri di ogni scenario fra due istanti
     let i=0,j=n-1;while(i<n-1&&e.t[i]<a)i++;while(j>0&&e.t[j]>b)j--;
-    return e.m.map(m=>Math.max(0,m[j]-m[i]));
+    return src.map(m=>Math.max(0,m[j]-m[i]));
   };
-  const daily=days.map(d=>{const mem=span(d,d+DAY);return {d,av:mean(mem),up:mem.filter(v=>v>=1).length,n:mem.length}});
+  const daily=days.map(d=>{const mem=span(d,d+DAY);return {d,av:mean(mem),up:mem.filter(v=>v>=1).length,n:mem.length,snow:e.sn?span(d,d+DAY,e.sn).filter(v=>v>=1).length/mem.length:0}});
   return {...e,n,ref:null,rf:idx.map(()=>null),avg:idx.map(i=>mean(col(i))),lo:idx.map(i=>quant(col(i),.1)),hi:idx.map(i=>quant(col(i),.9)),
     top:Math.max(...col(n-1)),above:idx.map(i=>col(i).filter(v=>v>=10).length),cnt:idx.map(()=>e.m.length),daily,span};
 }
@@ -503,8 +542,8 @@ function paint(){
     `<span>media <b>${nf(S.avg[i])}°</b></span>`+(a==null?'':`<span>scarto <b style="color:${rgb(tone(a).map(v=>Math.min(255,v+40)))}">${sgn(a)}°</b></span>`)+
     `<span>da <b>${nf(S.lo[i])}°</b> a <b>${nf(S.hi[i])}°</b></span>`+(a==null?'':`<span>sopra <b>${S.above[i]}/${S.cnt[i]}</b></span>`)+rainRead(S.t[i]));
   const d=Math.floor((S.t[i]-(S.v==='p'&&i?1:0))/DAY)*DAY;     // in pioggia la mezzanotte chiude il giorno
-  $('read').insertAdjacentHTML('beforeend',relRead(d));
-  const at=(S.t[i]-G.t0)/(G.t1-G.t0)*100;document.querySelectorAll('.strip em').forEach(e=>e.style.left=at+'%');
+  $('read').insertAdjacentHTML('beforeend',kindRead(S.t[i])+relRead(d));
+  const at=(S.t[i]-G.t0)/(G.t1-G.t0)*100;document.querySelectorAll('.strip em,.bars em').forEach(e=>e.style.left=at+'%');
   document.querySelectorAll('.day').forEach(e=>e.classList.toggle('sel',+e.dataset.d===d));
 }
 function rainRead(t){
@@ -533,6 +572,24 @@ function relBar(){
     (S.v!=='t'?'Pioggia: verde se quasi tutti danno, o quasi nessuno dà, almeno 1 mm nel giorno; rosso se sono divisi a metà. ':'')+
     'Scenari d\'accordo possono comunque sbagliare tutti insieme.';
 }
+function kindBar(){                            // una colonna ogni 6 ore: quanti scenari danno neve, mista, pioggia o niente
+  const B=S.v==='t'?null:S.b, ok=!!(B&&B.k);$('kind').hidden=$('kindNote').hidden=!ok;if(!ok)return;
+  const x=t=>Math.min(100,Math.max(0,(t-G.t0)/(G.t1-G.t0)*100));
+  $('kind').innerHTML='<div class="top"><b>Pioggia o neve, % degli scenari</b><span class="key">'+KIND.map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')+'</span></div>'+
+    '<div class="row"><small style="top:0">100</small><small style="bottom:0">0</small><div class="bars" role="img" aria-label="percentuale di scenari con neve, mista, pioggia o asciutto ogni 6 ore">'+
+    B.t.map((t,i)=>{const a=x(t-6*HOUR), w=x(t)-a;return w<=0?'':`<u style="left:${a.toFixed(2)}%;width:${w.toFixed(2)}%">`+percent(B.k[i]).map((p,j)=>p?`<s style="height:${p}%;background:${KIND[j][1]}"></s>`:'').join('')+'</u>'}).join('')+'<em></em></div></div>';
+  const pe=S.v==='c'?S.pe:S;
+  $('kindNote').textContent=`Pioggia o neve: stima scenario per scenario, alla quota di ${Math.round(pe.elev)} m. Neve fino a circa 0,5° a 2 metri, mista fino a 2°, poi pioggia`+
+    (MODELS[M].two?'. ICON non ha gli 850 hPa, quindi non vede l\'aria calda in quota.':pe.elev<1300?'; con aria calda a 850 hPa diventa pioggia anche se al suolo fa freddo.':'.')+
+    ' Asciutto vuol dire meno di 0,5 mm in 6 ore. Il fiocco nei giorni è la probabilità di almeno 1 cm circa di neve, anche mista. Al limite contano pochi decimi di grado: è una tendenza, non una certezza.';
+}
+function kindRead(t){
+  const B=S.b;if(S.v==='t'||!B||!B.k)return '';
+  const i=S.v==='p'?B.t.findIndex(e=>t<=e&&t>e-6*HOUR):B.t.findIndex(e=>t<e&&t>=e-6*HOUR);if(i<0)return '';
+  const h=x=>new Date(x).getUTCHours(), p=percent(B.k[i]).map((v,j)=>[v,j]).filter(([v])=>v);
+  return `<span class="when">${S.v==='p'?`fra le ${h(B.t[i]-6*HOUR)} e le ${h(B.t[i])}: `:''}`+p.map(([v,j])=>`${KIND[j][0]} <b>${v}%</b>`).join(', ')+'</span>';
+}
+const flake=x=>x&&x.snow>=.05?`<span class="f" aria-label="neve ${Math.round(x.snow*100)} per cento">❄\uFE0E ${Math.round(x.snow*100)}%</span>`:'';
 function relRead(d){
   const w=relRows().map(([n,D,f])=>{const x=D.find(q=>q.d===d);return x&&[n,relWord(f(x)),relCol(f(x))]}).filter(Boolean);
   if(!w.length)return '';
@@ -561,7 +618,7 @@ function panelsP(){
     const g=D.slice(a,b);if(!g.length)return '';
     const mem=S.span(g[0].d,g[g.length-1].d+DAY);
     return `<div><div class="k">${range(g)}</div><div class="v">${mm(mean(mem))}<small style="font-size:.6em"> mm</small></div><div class="s">da ${mm(quant(mem,.1))} a ${mm(quant(mem,.9))}</div></div>`}).join('');
-  $('days').innerHTML=D.map(x=>`<button class="day" data-d="${x.d}" ${mix([61,139,255],x.up/x.n*.55)}><span class="d">${fmt(x.d,{weekday:'short'})} ${new Date(x.d).getUTCDate()}</span><span class="a">${mm(x.av)}</span><span class="n">${x.up} su ${x.n}</span></button>`).join('');
+  $('days').innerHTML=D.map(x=>`<button class="day" data-d="${x.d}" ${mix([61,139,255],x.up/x.n*.55)}><span class="d">${fmt(x.d,{weekday:'short'})} ${new Date(x.d).getUTCDate()}</span><span class="a">${mm(x.av)}</span><span class="n">${x.up} su ${x.n}</span>${flake(x)}</button>`).join('');
   bindDays();
   $('refNote').textContent='Pioggia e neve fusa, da adesso in poi. "Da… a…" è la fascia in cui cadono 8 scenari su 10.';
 }
@@ -578,7 +635,7 @@ function panels(){
     return `<div><div class="k">${range(g)}</div><div class="v" style="color:${rgb(tone(an).map(v=>Math.min(255,v+45)))}">${sgn(an)}°</div><div class="s">${S.v==='c'?'pioggia '+mm(mean(S.pe.span(g[0].d,g[g.length-1].d+DAY)))+' mm':'apertura '+nf(op,0)+'°'}</div></div>`}).join('');
   $('days').innerHTML=D.map(x=>{
     const c=tone(x.an), bg=x.an==null?'':`style="background:${rgb(c.map((v,i)=>Math.round([24,35,56][i]+(v-[24,35,56][i])*.42)))}"`;
-    return `<button class="day" data-d="${x.d}" ${bg}><span class="d">${fmt(x.d,{weekday:'short'})} ${new Date(x.d).getUTCDate()}</span><span class="a">${x.an==null?nf(x.av)+'°':sgn(x.an)+'°'}</span><span class="n">${S.v==='c'?mm((S.pe.daily.find(q=>q.d===x.d)||{av:0}).av)+' mm':x.an==null?'media':x.up+' su '+x.n}</span></button>`}).join('');
+    return `<button class="day" data-d="${x.d}" ${bg}><span class="d">${fmt(x.d,{weekday:'short'})} ${new Date(x.d).getUTCDate()}</span><span class="a">${x.an==null?nf(x.av)+'°':sgn(x.an)+'°'}</span><span class="n">${S.v==='c'?mm((S.pe.daily.find(q=>q.d===x.d)||{av:0}).av)+' mm':x.an==null?'media':x.up+' su '+x.n}</span>${S.v==='c'?flake(S.pe.daily.find(q=>q.d===x.d)):''}</button>`}).join('');
   bindDays();
   $('daysNote').hidden=!has;
   $('refNote').textContent=!has&&S.wait?'Sto ancora calcolando la media di riferimento di questa località: appena è pronta le linee si colorano.':!has?'La media di riferimento non è disponibile in questo momento: le linee restano grigie e qui vedi la temperatura media prevista.'
@@ -597,7 +654,7 @@ function show(parts,v){
   }
   $('plot').classList.toggle('tall',v==='c');
   $('chartBox').hidden=$('daysBox').hidden=false;$('errBox').hidden=true;$('main').classList.remove('load');
-  panels();base();relBar();setCur(keep);
+  panels();base();kindBar();relBar();setCur(keep);
 }
 let M='ifs',V='t',job=0;
 try{const c=JSON.parse(localStorage.getItem('spaghi850-scelta')||'{}');if(MODELS[c.m])M=c.m;if('tpc'.includes(c.v||'-'))V=c.v}catch(e){}
@@ -631,7 +688,7 @@ async function part(m,v,p){                        // scarica una variabile, con
     const id=p.id+(e.two?'2m':'850');
     if(!ref&&Date.now()>(pause[id]||0)){           // la prima volta la media chiede un attimo: se tarda, il grafico esce prima
       const mine=jobs[id]=jobs[id]||(e.two?groundRef:archiveRef)(days,p).catch(()=>null).finally(()=>{delete jobs[id]});
-      ref=await Promise.race([mine,new Promise(ok=>setTimeout(ok,5000,null))]);
+      ref=await Promise.race([mine,new Promise(ok=>setTimeout(ok,2500,null))]);
       wait=!ref;
       if(!ref)mine.then(x=>{
         if(!x)pause[id]=Date.now()+10*60000;
@@ -699,13 +756,13 @@ function go(p,stay){
   tip('');shut();$('q').value='';$('q').blur();
   if(p.id===HOME.id&&!p.gps)p=HOME;
   if(p!==HOME&&!p.gps&&!stay){recent=[p,...recent.filter(x=>x.id!==p.id)].slice(0,5);
-    try{localStorage.setItem('spaghi850-luoghi',JSON.stringify(recent.map(({n,s,lat,lon})=>({n,s,lat,lon}))))}catch(e){}}
+    try{localStorage.setItem('spaghi850-luoghi',JSON.stringify(recent.map(({n,s,lat,lon,h})=>({n,s,lat,lon,h}))))}catch(e){}}
   const same=p.id===L.id;L=p;fails=0;
   // la posizione del telefono non finisce mai nell'indirizzo della pagina
   history.replaceState(null,'',p===HOME||p.gps?location.pathname:link(p));
   chips();if(!stay)$('chips').scrollLeft=0;if(same)marks();refresh();
 }
-const link=p=>location.pathname+'?'+new URLSearchParams({loc:p.n,lat:p.lat,lon:p.lon});
+const link=p=>location.pathname+'?'+new URLSearchParams({loc:p.n,lat:p.lat,lon:p.lon,...(p.h==null?{}:{h:p.h})});
 let ask=0,wait4=0,hits=[];
 function shut(){clearTimeout(wait4);ask++;hits=[];$('hits').hidden=true}
 function list(items,msg){
@@ -723,7 +780,7 @@ async function search(q,enter){
     if(me!==ask)return;
     const all=(j.results||[]).filter(x=>/^(PPL|MT|PK|PASS|ISL|LK|AIRP|RSRT)/.test(x.feature_code||''));
     const it=all.filter(x=>x.country_code==='IT'), out=all.filter(x=>x.country_code!=='IT');
-    const got=[...own,...[...it,...out].map(x=>spot(x.name,[(x.admin2||'').replace(/^(Provincia|Città metropolitana) (di |del |della |dell')?/i,''),x.admin1,x.country_code==='IT'?'':x.country].filter((y,i,a)=>y&&y!==x.name&&a.indexOf(y)===i).join(', '),x.latitude,x.longitude))].slice(0,6);
+    const got=[...own,...[...it,...out].map(x=>spot(x.name,[(x.admin2||'').replace(/^(Provincia|Città metropolitana) (di |del |della |dell')?/i,''),x.admin1,x.country_code==='IT'?'':x.country].filter((y,i,a)=>y&&y!==x.name&&a.indexOf(y)===i).join(', '),x.latitude,x.longitude,{h:high(x.elevation)}))].slice(0,6);
     if(enter&&got.length)return go(got[0]);
     list(got,got.length?'':'Nessuna località trovata. Per una frazione prova con il comune.');
   }catch(e){if(me===ask)list(own,'Ricerca non riuscita. Controlla la connessione e riprova.')}
@@ -740,7 +797,7 @@ document.addEventListener('pointerdown',e=>{if(!$('place').contains(e.target))sh
 $('gps').onclick=()=>{
   shut();if(!navigator.geolocation)return tip('Questo telefono non dà la posizione alla pagina.');
   tip('Cerco la posizione…');
-  navigator.geolocation.getCurrentPosition(g=>go(spot('la mia posizione','',g.coords.latitude,g.coords.longitude,{gps:true})),
+  navigator.geolocation.getCurrentPosition(g=>go(spot('la mia posizione','',g.coords.latitude.toFixed(3),g.coords.longitude.toFixed(3),{gps:true,h:g.coords.altitudeAccuracy<60?high(g.coords.altitude):null})),
     e=>tip(e.code===1?'Posizione non consentita: puoi attivarla nelle impostazioni del telefono, oppure cerca il comune.':'Posizione non trovata. Riprova o cerca il comune.'),{timeout:15000,maximumAge:600000});
 };
 $('share').onclick=async()=>{
@@ -749,6 +806,16 @@ $('share').onclick=async()=>{
   catch(e){if(e.name!=='AbortError')tip(url)}
 };
 chips();
+// le località salvate prima che la pagina conoscesse la quota: la completo una volta sola
+recent.forEach(async(p,i)=>{
+  if(p.h!=null)return;
+  try{
+    const j=await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(p.n)}&count=10&language=it`,1,6000);
+    const x=(j.results||[]).find(x=>Math.abs(x.latitude-p.lat)<.02&&Math.abs(x.longitude-p.lon)<.02);
+    if(x)Object.assign(p,{lat:+x.latitude.toFixed(4),lon:+x.longitude.toFixed(4),h:high(x.elevation)});
+    localStorage.setItem('spaghi850-luoghi',JSON.stringify(recent.map(({n,s,lat,lon,h})=>({n,s,lat,lon,h}))));
+  }catch(e){}
+});
 const due=()=>{if(!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
 document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due()});addEventListener('online',()=>{fails=0;due()});setInterval(due,5*60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
