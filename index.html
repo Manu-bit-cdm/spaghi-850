@@ -99,7 +99,7 @@ footer a{color:var(--rain)}
     <p class="run" id="run" hidden></p>
   </nav>
   <section class="card" id="errBox" hidden>
-    <p class="msg" id="errMsg"></p><button class="btn" id="retry">Riprova</button>
+    <p class="msg" id="errMsg"></p><button class="btn" id="retry">Riprova ora</button>
   </section>
   <section class="card" id="trendBox" hidden><h2 id="trendH"></h2><div class="trend" id="trend"></div></section>
   <section class="card" id="chartBox" hidden>
@@ -533,22 +533,34 @@ async function part(m,v){                        // scarica una variabile, con l
   }
   return store[key]={e,ref,ms:Date.now(),at:fmt(romeNow(),{hour:'2-digit',minute:'2-digit'})};
 }
+let fails=0,again=0,seen='';
 async function refresh(){
+  clearTimeout(again);
   const me=++job, m=M, v=V, keys=needs(m,v), done=()=>keys.map(k=>store[k]);
   marks();
-  if(!done().every(fresh)){$('dot').className='dot wait';$('updated').textContent='carico…';$('main').classList.add('load');$('run').hidden=true}
+  if(!done().every(fresh)){
+    $('dot').className='dot wait';
+    if(done().every(Boolean)){                   // ci sono dati di prima: restano visibili mentre arrivano i nuovi
+      if(seen!==m+v){show(done(),v);runLine(m);seen=m+v}
+      $('updated').textContent='dati delle '+done()[0].at+', aggiorno…';
+    }else{$('updated').textContent='carico…';$('main').classList.add('load');$('run').hidden=true}
+  }
   try{
     const parts=await Promise.all(keys.map(k=>part(m,k.slice(-1))));
     if(me!==job)return;                          // nel frattempo è stata scelta un'altra vista
-    show(parts,v);runLine(m);
+    show(parts,v);runLine(m);seen=m+v;fails=0;
     $('dot').className='dot';$('updated').textContent='agg. '+parts[0].at;
   }catch(err){
     if(me!==job)return;
-    $('main').classList.remove('load');
-    if(done().every(Boolean)){show(done(),v);runLine(m);$('updated').textContent='dati delle '+done()[0].at}
-    else{S=null;$('trendBox').hidden=$('chartBox').hidden=$('daysBox').hidden=true;$('updated').textContent='errore'}
-    $('dot').className='dot err';
-    $('errBox').hidden=false;$('errMsg').textContent=`Non riesco a leggere gli scenari ${MODELS[m].short} da Open-Meteo (${err.message}). Controlla la connessione e riprova.`;
+    fails++;$('main').classList.remove('load');
+    // al risveglio il telefono può non avere ancora la rete: riprova da sola dopo 3, 6, 12… secondi, al massimo ogni minuto
+    if(!document.hidden)again=setTimeout(refresh,Math.min(60000,3000*2**(fails-1)));
+    const old=done().every(Boolean);
+    if(old){if(seen!==m+v){show(done(),v);runLine(m);seen=m+v}$('updated').textContent='dati delle '+done()[0].at+(fails<4?', riprovo…':'')}
+    else{S=null;seen='';$('trendBox').hidden=$('chartBox').hidden=$('daysBox').hidden=true;$('updated').textContent=fails<4?'riprovo…':'errore'}
+    const tell=fails>=(old?4:2);                 // l'avviso compare solo se il problema dura
+    $('dot').className=tell?'dot err':'dot wait';$('errBox').hidden=!tell;
+    $('errMsg').textContent=`Non riesco a leggere gli scenari ${MODELS[m].short} da Open-Meteo (${err.message}). Continuo a riprovare da sola.`+(old?' Intanto vedi i dati delle '+done()[0].at+'.':' Controlla la connessione.');
   }
 }
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
@@ -558,7 +570,7 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
 });
 $('retry').onclick=refresh;
 const due=()=>{if(!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
-document.addEventListener('visibilitychange',due);setInterval(due,5*60000);
+document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due()});addEventListener('online',()=>{fails=0;due()});setInterval(due,5*60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
 if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});
 refresh();
