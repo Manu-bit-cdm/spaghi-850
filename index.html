@@ -33,7 +33,7 @@ h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
 .mono{font-family:'Chivo Mono',monospace}
 
 .pick{display:grid;gap:8px}
-@media(min-width:620px){.pick{grid-template-columns:2fr 3fr;max-width:720px}.run{grid-column:1/-1}}
+@media(min-width:620px){.pick{grid-template-columns:1fr 1fr;max-width:760px}.run{grid-column:1/-1}}
 .run{font-size:.8rem;line-height:1.5;color:var(--mut);padding:2px 4px 0}
 .run b{color:var(--txt);font-weight:600}
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
@@ -70,8 +70,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ln{width:20px;height:0;border-top:3px solid #fff}
 .ln.ref{border-top:2px dashed #f2c14e}.ln.zero{border-top:2px solid #7fe3ff}
 
-.days{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-@media(min-width:760px){.days{grid-template-columns:repeat(15,1fr);gap:6px}}
+.days{display:grid;grid-template-columns:repeat(var(--k,5),1fr);gap:8px}
+@media(min-width:760px){.days{grid-template-columns:repeat(var(--n,15),1fr);gap:6px}}
 .day{border:1px solid transparent;border-radius:10px;padding:8px 2px;text-align:center;background:var(--panel2);color:var(--txt);
   font-family:'Sora',sans-serif;font-weight:300;cursor:pointer;min-width:0}
 .day.sel{border-color:var(--txt)}
@@ -94,7 +94,7 @@ footer a{color:var(--rain)}
 </header>
 <main id="main">
   <nav class="pick" aria-label="Cosa mostrare">
-    <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button></div>
+    <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button></div>
     <div class="seg" role="group" aria-label="Variabile"><button data-v="t">Temperatura</button><button data-v="p">Precipitazioni</button><button data-v="c">Insieme</button></div>
     <p class="run" id="run" hidden></p>
   </nav>
@@ -105,7 +105,7 @@ footer a{color:var(--rain)}
   <section class="card" id="chartBox" hidden>
     <h2 id="chartH"></h2>
     <div class="read" id="read" aria-live="polite"></div>
-    <div class="plot" id="plot"><canvas id="cv" role="img" aria-label="Grafico degli scenari per i prossimi 15 giorni"></canvas></div>
+    <div class="plot" id="plot"><canvas id="cv" role="img" aria-label="Grafico degli scenari per i prossimi giorni"></canvas></div>
     <div class="rel" id="rel"></div>
     <div class="legend">
       <span id="rampLeg"><i class="mono" style="font-style:normal" id="rampA"></i><i class="ramp" id="ramp"></i><i class="mono" style="font-style:normal" id="rampB"></i></span>
@@ -158,8 +158,10 @@ const CLIMA850_NOME='media 1991-2020';
 const MODELS={
   ifs:{name:'ECMWF IFS ensemble',ids:['ecmwf_ifs025','ecmwf_ifs025_ensemble'],short:'ECMWF',meta:'ecmwf_ifs025_ensemble'},
   aifs:{name:'ECMWF AIFS ensemble, basato su intelligenza artificiale',ids:['ecmwf_aifs025_ensemble','ecmwf_aifs025'],short:'AIFS',meta:'ecmwf_aifs025_ensemble'},
+  // Open-Meteo non ha gli scenari ICON a 850 hPa: la temperatura è quella a 2 metri
+  icon:{name:'ICON ensemble del servizio meteo tedesco (DWD)',ids:['icon_global','dwd_icon_global_eps'],short:'ICON',meta:'dwd_icon_global_eps_native',two:true},
 };
-const VARS={t:'temperature_850hPa',p:'precipitation'};
+const varOf=(m,v)=>v==='p'?'precipitation':MODELS[m].two?'temperature_2m':'temperature_850hPa';
 
 const $=id=>document.getElementById(id);
 const nf=(v,d=1)=>v.toFixed(d).replace('.',',').replace('-','−');
@@ -208,24 +210,25 @@ async function getJSON(url,tries=3,wait=12000){
 }
 async function loadRun(model){                     // da quale corsa vengono i dati
   const j=await getJSON(`https://ensemble-api.open-meteo.com/data/${MODELS[model].meta}/static/meta.json`,2,5000);
-  if(!j.last_run_initialisation_time)throw new Error('corsa non indicata');
+  if(!j.last_run_initialisation_time||Date.now()-j.last_run_initialisation_time*1000>2*DAY)throw new Error('corsa non indicata o ferma');
   return {init:j.last_run_initialisation_time*1000,end:j.data_end_time*1000,every:(j.update_interval_seconds||21600)*1000};
 }
 async function loadEnsemble(model,v){
+  const name=varOf(model,v), two=!!MODELS[model].two;
   let h=null,err=null,off=HOUR;
   for(const id of MODELS[model].ids){
     try{
-      const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${LAT}&longitude=${LON}&hourly=${VARS[v]}&models=${id}&forecast_days=15&timezone=${encodeURIComponent(TZ)}`);
-      if(Object.keys(j.hourly).filter(k=>k.startsWith(VARS[v])&&j.hourly[k].some(x=>x!=null)).length>=10){h=j.hourly;off=(j.utc_offset_seconds??3600)*1000;break}
+      const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${LAT}&longitude=${LON}&hourly=${name}&models=${id}&forecast_days=15&timezone=${encodeURIComponent(TZ)}`);
+      if(Object.keys(j.hourly).filter(k=>k.startsWith(name)&&j.hourly[k].some(x=>x!=null)).length>=10){h=j.hourly;off=(j.utc_offset_seconds??3600)*1000;break}
       err=new Error('nessuno scenario disponibile');
     }catch(e){err=e;if(e instanceof NetError)break}        // manca la rete: inutile provare l'altro nome
   }
   if(!h)throw err;
-  const all=Object.keys(h).filter(k=>k.startsWith(VARS[v])).map(k=>h[k]).filter(a=>a.some(x=>x!=null));
+  const all=Object.keys(h).filter(k=>k.startsWith(name)).map(k=>h[k]).filter(a=>a.some(x=>x!=null));
   const full=i=>all.filter(m=>m[i]!=null).length>=all.length/2, time=h.time.map(parse);
   if(v==='t'){                                             // un punto ogni 3 ore
     const idx=time.map((_,i)=>i).filter(i=>i%3===0&&full(i));
-    return {v,t:idx.map(i=>time[i]),m:all.map(a=>idx.map(i=>a[i]))};
+    return {v,two,off,t:idx.map(i=>time[i]),m:all.map(a=>idx.map(i=>a[i]))};
   }
   // precipitazioni: ogni valore è la somma dell'ora precedente; accumulo a partire da adesso
   const now=romeNow(), from=time.findIndex(t=>t>now);
@@ -293,11 +296,42 @@ async function archiveRef(days){              // media degli ultimi 5 anni, fine
   return null;
 }
 
+const REF2='spaghi850-ref2m-v1';let ref2=null,ref2Job=null,ref2Wait=0;
+function ground(days){                         // media 1991-2020 a 2 metri già calcolata, se copre questi giorni
+  if(!ref2)try{ref2=JSON.parse(localStorage.getItem(REF2)||'null')}catch(e){}
+  return ref2&&[days[0]-DAY,...days,days[days.length-1]+DAY].every(d=>ref2.h[iso(d).slice(5)])?ref2:null;
+}
+async function groundRef(days){                // la calcola ogni 3 ore dall'archivio ERA5-Land, finestra di ±7 giorni
+  const a=new Date(days[0]-DAY), N=days.length+6, got=[];     // qualche giorno in più, così non si ricalcola ogni volta
+  for(let y=1991;y<=2020;y+=6)got.push(...await Promise.all([0,1,2,3,4,5].map(async k=>{
+    const s=Date.UTC(y+k,a.getUTCMonth(),a.getUTCDate());
+    try{
+      const j=await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${LAT}&longitude=${LON}&hourly=temperature_2m&models=era5_land&temporal_resolution=hourly_3&timezone=GMT&start_date=${iso(s-HALF*DAY)}&end_date=${iso(s+(N-1+HALF)*DAY)}`,2);
+      const v=j.hourly.temperature_2m;
+      return j.hourly.time.length===(N+2*HALF)*8&&v.every(x=>x!=null)?v:null;
+    }catch(e){return null}
+  })));
+  const ok=got.filter(Boolean);if(ok.length<25)return null;
+  const h={};
+  for(let d=0;d<N;d++)h[iso(+a+d*DAY).slice(5)]=Array.from({length:8},(_,q)=>+mean(ok.map(v=>{let c=0;for(let w=0;w<=2*HALF;w++)c+=v[(d+w)*8+q];return c/(2*HALF+1)})).toFixed(2));
+  ref2={h,name:ok.length===30?'media 1991-2020':`media di ${ok.length} anni fra 1991 e 2020`,two:true};
+  try{localStorage.setItem(REF2,JSON.stringify(ref2))}catch(e){}
+  return ref2;
+}
+function ref2At(ref,t){                        // t in ora UTC
+  const k=Math.floor(t/(3*HOUR))*3*HOUR, at=x=>(ref.h[iso(x).slice(5)]||[])[new Date(x).getUTCHours()/3], a=at(k), b=at(k+3*HOUR);
+  return a==null||b==null?null:a+(b-a)*(t-k)/(3*HOUR);
+}
+
 /* ---- stato e calcoli ---- */
 let S=null, cur=null;
+// i giorni coperti; l'ultimo conta solo se arriva almeno alle 9, altrimenti sarebbe giudicato da un paio d'ore
+const whole=(t,end)=>[...new Set(t.map(x=>Math.floor(x/DAY)*DAY))].filter((d,i)=>!i||end-d>=9*HOUR);
+const thirds=D=>D.length>9?[[0,5],[5,10],[10,15]]:[0,1,2].map(i=>[Math.round(i*D.length/3),Math.round((i+1)*D.length/3)]);
+const range=g=>{const a=g[0].d,z=g[g.length-1].d,o={day:'numeric',month:'short'};return a===z?fmt(a,o):fmt(a,new Date(a).getUTCMonth()===new Date(z).getUTCMonth()?{day:'numeric'}:o)+'–'+fmt(z,o)};
 function computeP(e){
   const n=e.t.length, col=i=>e.m.map(m=>m[i]), idx=[...e.t.keys()];
-  const days=[...new Set(e.t.slice(0,-1).map(t=>Math.floor(t/DAY)*DAY))];
+  const days=whole(e.t.slice(0,-1),e.t[n-1]);
   const span=(a,b)=>{                          // millimetri di ogni scenario fra due istanti
     let i=0,j=n-1;while(i<n-1&&e.t[i]<a)i++;while(j>0&&e.t[j]>b)j--;
     return e.m.map(m=>Math.max(0,m[j]-m[i]));
@@ -309,9 +343,10 @@ function computeP(e){
 function compute(e,ref){
   if(e.v==='p')return computeP(e);
   const n=e.t.length, avg=[],lo=[],hi=[],rf=[],above=[],cnt=[];
-  const days=[...new Set(e.t.map(t=>Math.floor(t/DAY)*DAY))];
+  const days=whole(e.t,e.t[n-1]);
   const refAt=t=>{                             // interpola fra i mezzogiorni, così la linea è liscia
     if(!ref)return null;
+    if(ref.two)return ref2At(ref,t-e.off);
     if(ref.long){const v=ref6h(t);if(v!=null)return v}
     const d=Math.floor((t-12*HOUR)/DAY)*DAY, a=ref.map[iso(d)], b=ref.map[iso(d+DAY)];
     if(a==null)return b??null; if(b==null)return a;
@@ -450,11 +485,14 @@ function relRead(d){
 /* ---- riquadri ---- */
 const mix=(c,k)=>`style="background:${rgb([24,35,56].map((n,i)=>Math.round(n+(c[i]-n)*k)))}"`;
 function texts(){
-  const p=S.v==='p', c=S.v==='c';
+  const p=S.v==='p', c=S.v==='c', end=S.t[S.n-1], T='Temperatura a '+(S.two?'2 metri':'850 hPa');
+  const span=S.daily.length>9?'15 giorni':'fino al '+fmt(end-1,{day:'numeric',month:'long'}), h=new Date(end).getUTCHours();
+  $('days').style.setProperty('--n',S.daily.length);$('days').style.setProperty('--k',S.daily.length>9?5:4);
   $('trendH').textContent=p?'Precipitazioni previste':c?'Scarto dalla media e pioggia':'Scarto dalla media';
-  $('chartH').textContent=p?'Precipitazioni accumulate, 15 giorni (mm)':c?'Temperatura a 850 hPa e pioggia ogni 6 ore':'Temperatura a 850 hPa, 15 giorni';
+  $('chartH').textContent=p?`Precipitazioni accumulate, ${span} (mm)`:c?T+' e pioggia ogni 6 ore':T+', '+span;
   $('daysH').textContent=p?'Giorno per giorno (mm)':'Giorno per giorno';
   $('daysNote').textContent=p?'Media degli scenari e quanti danno almeno 1 mm. Tocca un giorno per vederlo nel grafico.':c?'Scarto della temperatura dalla media e pioggia media del giorno. Tocca un giorno per vederlo nel grafico.':'Scarto dalla media e numero di scenari sopra la media. Tocca un giorno per vederlo nel grafico.';
+  if(S.daily.length<=9&&end>S.daily[S.daily.length-1].d&&h&&h<21)$('daysNote').textContent+=` L'ultimo giorno arriva solo fino alle ${h}.`;
   $('rampA').textContent=p?'0':'−8°';$('rampB').textContent=p?'120 mm':'+8°';
   $('ramp').style.background='linear-gradient(90deg,'+(p?MM.map(([v,c])=>`${rgb(c)} ${v/1.2}%`):[-8,-6,-4,-2,0,2,4,6,8].map(a=>rgb(tone(a)))).join(',')+')';
   $('zeroLeg').hidden=p;
@@ -462,10 +500,10 @@ function texts(){
 function panelsP(){
   const D=S.daily;
   $('trendBox').hidden=false;$('refLeg').hidden=true;$('rampLeg').hidden=false;$('daysNote').hidden=false;
-  $('trend').innerHTML=[[0,5],[5,10],[10,15]].map(([a,b])=>{
+  $('trend').innerHTML=thirds(D).map(([a,b])=>{
     const g=D.slice(a,b);if(!g.length)return '';
-    const z=g[g.length-1].d, mem=S.span(g[0].d,z+DAY), one=new Date(g[0].d).getUTCMonth()===new Date(z).getUTCMonth();
-    return `<div><div class="k">${fmt(g[0].d,one?{day:'numeric'}:{day:'numeric',month:'short'})}–${fmt(z,{day:'numeric',month:'short'})}</div><div class="v">${mm(mean(mem))}<small style="font-size:.6em"> mm</small></div><div class="s">da ${mm(quant(mem,.1))} a ${mm(quant(mem,.9))}</div></div>`}).join('');
+    const mem=S.span(g[0].d,g[g.length-1].d+DAY);
+    return `<div><div class="k">${range(g)}</div><div class="v">${mm(mean(mem))}<small style="font-size:.6em"> mm</small></div><div class="s">da ${mm(quant(mem,.1))} a ${mm(quant(mem,.9))}</div></div>`}).join('');
   $('days').innerHTML=D.map(x=>`<button class="day" data-d="${x.d}" ${mix([61,139,255],x.up/x.n*.55)}><span class="d">${fmt(x.d,{weekday:'short'})} ${new Date(x.d).getUTCDate()}</span><span class="a">${mm(x.av)}</span><span class="n">${x.up} su ${x.n}</span></button>`).join('');
   bindDays();
   $('refNote').textContent='Pioggia e neve fusa, da adesso in poi. "Da… a…" è la fascia in cui cadono 8 scenari su 10.';
@@ -477,16 +515,17 @@ function panels(){
   const has=!!S.ref, D=S.daily;
   $('trendBox').hidden=!has;$('refLeg').hidden=$('rampLeg').hidden=!has;
   if(has)$('refLeg').lastChild.textContent=S.ref.name;
-  $('trend').innerHTML=!has?'':[[0,5],[5,10],[10,15]].map(([a,b])=>{
+  $('trend').innerHTML=!has?'':thirds(D).map(([a,b])=>{
     const g=D.slice(a,b);if(!g.length)return '';
     const an=mean(g.map(x=>x.an)), op=mean(g.map(x=>x.open));
-    return `<div><div class="k">${fmt(g[0].d,new Date(g[0].d).getUTCMonth()===new Date(g[g.length-1].d).getUTCMonth()?{day:'numeric'}:{day:'numeric',month:'short'})}–${fmt(g[g.length-1].d,{day:'numeric',month:'short'})}</div><div class="v" style="color:${rgb(tone(an).map(v=>Math.min(255,v+45)))}">${sgn(an)}°</div><div class="s">${S.v==='c'?'pioggia '+mm(mean(S.pe.span(g[0].d,g[g.length-1].d+DAY)))+' mm':'apertura '+nf(op,0)+'°'}</div></div>`}).join('');
+    return `<div><div class="k">${range(g)}</div><div class="v" style="color:${rgb(tone(an).map(v=>Math.min(255,v+45)))}">${sgn(an)}°</div><div class="s">${S.v==='c'?'pioggia '+mm(mean(S.pe.span(g[0].d,g[g.length-1].d+DAY)))+' mm':'apertura '+nf(op,0)+'°'}</div></div>`}).join('');
   $('days').innerHTML=D.map(x=>{
     const c=tone(x.an), bg=x.an==null?'':`style="background:${rgb(c.map((v,i)=>Math.round([24,35,56][i]+(v-[24,35,56][i])*.42)))}"`;
     return `<button class="day" data-d="${x.d}" ${bg}><span class="d">${fmt(x.d,{weekday:'short'})} ${new Date(x.d).getUTCDate()}</span><span class="a">${x.an==null?nf(x.av)+'°':sgn(x.an)+'°'}</span><span class="n">${S.v==='c'?mm((S.pe.daily.find(q=>q.d===x.d)||{av:0}).av)+' mm':x.an==null?'media':x.up+' su '+x.n}</span></button>`}).join('');
   bindDays();
   $('daysNote').hidden=!has;
   $('refNote').textContent=!has?'La media di riferimento non è disponibile in questo momento: le linee restano grigie e qui vedi la temperatura media prevista.'
+    :S.ref.two?`Riferimento: ${S.ref.name} a 2 metri, ora per ora, ±${HALF} giorni attorno alla data, dall'archivio ERA5-Land (Copernicus) per la zona di Jalmicco. Non è la media della tua stazione. Gli scenari ICON a 850 hPa non sono disponibili su Open-Meteo.`
     :S.ref.long?`Riferimento: ${S.ref.name} a 850 hPa per Jalmicco, letta dai grafici di Wetterzentrale (circa ±0,1°).${S.ref.est?' Dal '+fmt(S.ref.est,{day:'numeric',month:'long'})+' è una stima, in attesa dei valori nuovi.':''}`
     :`Riferimento: ${S.ref.name} a 850 hPa, ±${HALF} giorni attorno alla data, da archivio di previsioni Open-Meteo. È una media breve e recente, quindi più calda e meno stabile di una trentennale.`;
 }
@@ -517,7 +556,8 @@ function runLine(m){
   const loc=(t,o)=>new Intl.DateTimeFormat('it-IT',{timeZone:TZ,...o}).format(t);
   let h=`Corsa ${MODELS[m].short} delle <b>${z(q.init)}</b> di <b>${loc(q.init,{weekday:'long',day:'numeric',month:'long'})}</b> (ore ${loc(q.init,{hour:'2-digit',minute:'2-digit'})} italiane)`;
   // le corse 06Z e 18Z di ECMWF si fermano a 6 giorni: il resto arriva dalla corsa prima
-  if(q.end-q.init<10*DAY)h+=`, fino al ${loc(q.end,{day:'numeric',month:'long'})}. Dopo, corsa precedente (${z(q.init-q.every)}).`;
+  if(MODELS[m].two)h+=`, fino al ${loc(q.end,{day:'numeric',month:'long'})}.`;
+  else if(q.end-q.init<10*DAY)h+=`, fino al ${loc(q.end,{day:'numeric',month:'long'})}. Dopo, corsa precedente (${z(q.init-q.every)}).`;
   $('run').innerHTML=h;
 }
 async function part(m,v){                        // scarica una variabile, con la sua media di riferimento
@@ -527,9 +567,21 @@ async function part(m,v){                        // scarica una variabile, con l
   let ref=null;
   if(v==='t'){
     const days=[...new Set(e.t.map(t=>Math.floor(t/DAY)*DAY))];
-    ref=tableRef(days);
-    if(!ref&&refKeep&&days.every(d=>refKeep.map[iso(d)]!=null))ref=refKeep;
-    if(!ref)ref=refKeep=await archiveRef(days);
+    if(e.two){
+      ref=ground(days);
+      if(!ref&&Date.now()>ref2Wait){               // la prima volta la media chiede un attimo: se tarda, il grafico esce prima
+        ref2Job=ref2Job||groundRef(days).catch(()=>null).finally(()=>{ref2Job=null});
+        const mine=ref2Job;
+        ref=await Promise.race([mine,new Promise(ok=>setTimeout(ok,5000,null))]);
+        if(!ref)mine.then(x=>{
+          if(!x){ref2Wait=Date.now()+10*60000;return}
+          const c=store[key];if(!c||c.ref)return;
+          c.ref=ground(days);if(M===m&&V!=='p'&&seen===m+V&&needs(m,V).every(k=>store[k]))show(needs(m,V).map(k=>store[k]),V);
+        });
+      }
+    }else ref=tableRef(days);
+    if(!e.two&&!ref&&refKeep&&days.every(d=>refKeep.map[iso(d)]!=null))ref=refKeep;
+    if(!e.two&&!ref)ref=refKeep=await archiveRef(days);
   }
   return store[key]={e,ref,ms:Date.now(),at:fmt(romeNow(),{hour:'2-digit',minute:'2-digit'})};
 }
