@@ -24,8 +24,8 @@ body{background:var(--bg);color:var(--txt);font-family:'Sora',sans-serif;font-we
 header{display:flex;align-items:center;gap:12px;padding:16px 18px 12px;max-width:1150px;margin:0 auto}
 h1{font-size:1.05rem;font-weight:600;min-width:0;overflow-wrap:anywhere}
 h1 span{color:var(--mut);font-weight:300}
-.status{display:flex;align-items:center;gap:7px;font-size:.75rem;color:var(--mut);margin-left:auto;white-space:nowrap}
-.dot{width:9px;height:9px;border-radius:50%;background:#4ade80}
+.status{display:flex;align-items:center;gap:7px;font-size:.75rem;color:var(--mut);margin-left:auto;text-align:right;max-width:55%}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;background:#4ade80}
 .dot.err{background:#ef4444}.dot.wait{background:#f2c14e}
 main{max-width:1150px;margin:0 auto;padding:0 14px;display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
@@ -684,6 +684,27 @@ let M='ifs',V='t',job=0;
 try{const c=JSON.parse(localStorage.getItem('spaghi850-scelta')||'{}');if(MODELS[c.m])M=c.m;if('tpc'.includes(c.v||'-'))V=c.v}catch(e){}
 const store={}, runs={};                         // scelte già scaricate: valgono un'ora
 const fresh=c=>c&&Date.now()-c.ms<HOUR;
+// ultimi dati scaricati, tenuti sul telefono per 3 giorni: servono quando manca la rete
+const KEPT=3*DAY;
+const db=new Promise((ok,no)=>{try{const q=indexedDB.open('spaghi850',1);q.onupgradeneeded=()=>q.result.createObjectStore('dati');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}});
+db.catch(()=>{});
+async function keep(key,c){
+  try{
+    const o=(await db).transaction('dati','readwrite').objectStore('dati');o.put(c,key);
+    o.openCursor().onsuccess=e=>{const k=e.target.result;if(k){if(Date.now()-k.value.ms>KEPT)k.delete();k.continue()}};
+  }catch(e){}
+}
+async function recall(keys,m){                   // rimette in memoria quello che c'è sul telefono
+  const read=async k=>{
+    const o=(await db).transaction('dati').objectStore('dati'), c=await new Promise((ok,no)=>{const q=o.get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+    if(c&&Date.now()-c.ms<KEPT&&!store[k]){store[k]={...c,wait:false};if(c.run&&!runs[m])runs[m]=c.run}
+  };
+  try{await Promise.race([Promise.all(keys.filter(k=>!store[k]).map(read)),new Promise(ok=>setTimeout(ok,1200))])}catch(e){}
+}
+const when=c=>{                                  // "10:40", "ieri alle 21:15", "24 dicembre alle 21:15"
+  const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:TZ}).format(t);
+  return day(c.ms)===day(Date.now())?'delle '+c.at:day(c.ms)===day(Date.now()-DAY)?'di ieri alle '+c.at:'del '+new Intl.DateTimeFormat('it-IT',{timeZone:TZ,day:'numeric',month:'long'}).format(c.ms)+' alle '+c.at;
+};
 const needs=(m,v)=>(v==='c'?['t','p']:[v]).map(x=>L.id+'|'+m+x);
 function marks(){
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===M||b.dataset.v===V)));
@@ -718,22 +739,25 @@ async function part(m,v,p){                        // scarica una variabile, con
       if(!ref)mine.then(x=>{
         if(!x)pause[id]=Date.now()+10*60000;
         const c=store[key];if(!c||c.ref)return;
-        c.ref=x;c.wait=false;const now=needs(M,V);if(now.includes(key)&&seen===now.join()&&now.every(k=>store[k]))show(now.map(k=>store[k]),V);
+        c.ref=x;c.wait=false;if(!p.gps)keep(key,c);const now=needs(M,V);if(now.includes(key)&&seen===now.join()&&now.every(k=>store[k]))show(now.map(k=>store[k]),V);
       });
     }
   }
-  return store[key]={e,ref,wait,ms:Date.now(),at:fmt(romeNow(),{hour:'2-digit',minute:'2-digit'})};
+  store[key]={e,ref,wait,run,ms:Date.now(),at:fmt(romeNow(),{hour:'2-digit',minute:'2-digit'})};
+  if(!p.gps)keep(key,store[key]);                // la posizione del telefono non viene salvata
+  return store[key];
 }
 let fails=0,again=0,seen='';
 async function refresh(){
   clearTimeout(again);
   const me=++job, m=M, v=V, p=L, keys=needs(m,v), tag=keys.join(), done=()=>keys.map(k=>store[k]);
   marks();
+  if(!done().every(Boolean)){await recall(keys,m);if(me!==job)return}
   if(!done().every(fresh)){
     $('dot').className='dot wait';
     if(done().every(Boolean)){                   // ci sono dati di prima: restano visibili mentre arrivano i nuovi
       if(seen!==tag){show(done(),v);runLine(m);seen=tag}
-      $('updated').textContent='dati delle '+done()[0].at+', aggiorno…';
+      $('updated').textContent='dati '+when(done()[0])+', aggiorno…';
     }else{
       $('updated').textContent='carico…';$('main').classList.add('load');$('run').hidden=true;
       if(!S||S.at!==p.id){                       // mai i dati di un posto sotto il nome di un altro
@@ -753,11 +777,18 @@ async function refresh(){
     // al risveglio il telefono può non avere ancora la rete: riprova da sola dopo 3, 6, 12… secondi, al massimo ogni minuto
     if(!document.hidden)again=setTimeout(refresh,Math.min(60000,3000*2**(fails-1)));
     const old=done().every(Boolean);
-    if(old){if(seen!==tag){show(done(),v);runLine(m);seen=tag}$('updated').textContent='dati delle '+done()[0].at+(fails<4?', riprovo…':'')}
+    if(old){if(seen!==tag){show(done(),v);runLine(m);seen=tag}$('updated').textContent='dati '+when(done()[0])+(fails<4?', riprovo…':'')}
     else{S=null;seen='';$('run').hidden=true;$('trendBox').hidden=$('chartBox').hidden=$('daysBox').hidden=true;$('updated').textContent=fails<4?'riprovo…':'errore'}
     const tell=fails>=(old?4:2);                 // l'avviso compare solo se il problema dura
-    $('dot').className=tell?'dot err':'dot wait';$('errBox').hidden=!tell;
-    $('errMsg').textContent=`Non riesco a leggere gli scenari ${MODELS[m].short} da Open-Meteo (${err.message}). Continuo a riprovare da sola.`+(old?' Intanto vedi i dati delle '+done()[0].at+'.':' Controlla la connessione.');
+    $('dot').className=tell?'dot err':'dot wait';if(!tell)$('errBox').hidden=true;
+    if(tell){
+      // di chi è la colpa? Se questo stesso sito risponde, la rete c'è e il problema è Open-Meteo
+      const mine=err instanceof NetError&&!await fetch('./sw.js?'+Date.now(),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(5000):undefined}).then(x=>x.ok,()=>false);
+      if(me!==job)return;
+      $('errMsg').textContent=(mine?'Il telefono in questo momento non raggiunge internet.':`Open-Meteo non sta dando gli scenari ${MODELS[m].short} (${err.message==='rete non raggiungibile'?'non risponde':err.message}), la tua connessione invece funziona.`)+
+        (old?' Intanto vedi i dati '+when(done()[0])+'.':mine?' Prova a spegnere il Wi-Fi e usare i dati mobili.':'')+' Continuo a riprovare da sola.';
+      $('errBox').hidden=false;
+    }
   }
 }
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
@@ -846,6 +877,7 @@ document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);du
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
 if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});
 refresh();
+if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
