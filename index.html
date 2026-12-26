@@ -212,7 +212,7 @@ const varOf=(m,v)=>v==='p'?'precipitation':MODELS[m].two?'temperature_2m':'tempe
 const spot=(n,s,lat,lon,x={})=>({n,s,lat:+(+lat).toFixed(4),lon:+(+lon).toFixed(4),h:null,get id(){return +this.lat.toFixed(2)+','+ +this.lon.toFixed(2)},...x});
 const high=h=>h!=null&&h!==''&&isFinite(h)&&h>-450&&h<8900?Math.round(h):null;   // quota in metri, null se non la so
 const geo=p=>`latitude=${p.lat}&longitude=${p.lon}`+(p.h==null?'':'&elevation='+p.h);
-const HOME=spot('Jalmicco','Palmanova, Friuli-Venezia Giulia',45.91,13.36);
+const HOME=spot('Jalmicco','Palmanova, Friuli-Venezia Giulia',45.91,13.36,{h:29});
 const km=(a,b)=>{const k=Math.PI/180,x=(a.lon-b.lon)*k*Math.cos((a.lat+b.lat)/2*k),y=(a.lat-b.lat)*k;return Math.hypot(x,y)*6371};
 const near=p=>km(p,HOME)<=50;                    // a 850 hPa entro 50 km vale la media letta per Jalmicco
 const valid=p=>p&&typeof p.n==='string'&&p.n.trim()&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
@@ -255,6 +255,9 @@ const KIND=[['neve','#f1f6ff'],['mista','#b48cff'],['pioggia','#3d8bff'],['asciu
 const ramp=(v,a,b)=>Math.min(1,Math.max(0,(b-v)/(b-a)));      // 1 fino ad a, 0 da b in su
 // quanta parte della precipitazione è neve: tutta fino a 0,5° a 2 metri, niente da 2°; l'aria calda a 850 hPa la scioglie comunque
 const snowPart=(t,t850)=>ramp(t,.5,2)*(t850==null?1:ramp(t850,.5,2));
+// dal terreno del modello alla quota vera: quando precipita, scendendo, l'aria si scalda poco (la neve che fonde la raffredda).
+// 0,3° ogni 100 m: a Tarvisio, in 19 momenti con precipitazioni di gennaio-febbraio 2026, ICON-D2 e ICON-2I davano 0,29° e 0,24° rispetto a ECMWF
+const toGround=(ground,h)=>(ground-h)/100*(ground>h?.3:.65);
 const kind=(tot,snow,min)=>tot<min?3:snow>=tot*.8?0:snow<=tot*.2?2:1;
 function percent(n){                             // percentuali intere che sommano sempre a 100
   const tot=n.reduce((a,b)=>a+b,0), x=n.map(v=>v/tot*100), f=x.map(Math.floor);
@@ -286,11 +289,13 @@ async function loadRun(model){                     // da quale corsa vengono i d
 }
 async function loadEnsemble(model,v,p){
   const name=varOf(model,v), two=!!MODELS[model].two, ask=v==='t'?name:[name,'temperature_2m',...(two?[]:['temperature_850hPa'])].join();
-  let h=null,err=null,off=HOUR,elev=0;
+  let h=null,err=null,off=HOUR,elev=0,shift=0;
+  if(v==='p'&&p.h==null)try{p.h=high((await getJSON(`https://api.open-meteo.com/v1/elevation?latitude=${p.lat}&longitude=${p.lon}`,1,5000)).elevation[0])}catch(e){}
+  const where=v==='p'&&p.h!=null?`latitude=${p.lat}&longitude=${p.lon}&elevation=nan`:geo(p);      // per la neve: temperature alla quota del modello
   for(const id of MODELS[model].ids){
     try{
-      const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?${geo(p)}&hourly=${ask}&models=${id}&forecast_days=15&timezone=${encodeURIComponent(TZ)}`);
-      if(Object.keys(j.hourly).filter(k=>k.startsWith(name)&&j.hourly[k].some(x=>x!=null)).length>=10){h=j.hourly;off=(j.utc_offset_seconds??3600)*1000;elev=j.elevation||0;break}
+      const j=await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?${where}&hourly=${ask}&models=${id}&forecast_days=15&timezone=${encodeURIComponent(TZ)}`);
+      if(Object.keys(j.hourly).filter(k=>k.startsWith(name)&&j.hourly[k].some(x=>x!=null)).length>=10){h=j.hourly;off=(j.utc_offset_seconds??3600)*1000;elev=j.elevation||0;if(v==='p'&&p.h!=null){shift=toGround(elev,p.h);elev=p.h}break}
       err=new Error('nessuno scenario disponibile');
     }catch(e){err=e;if(e instanceof NetError)break}        // manca la rete: inutile provare l'altro nome
   }
@@ -311,7 +316,7 @@ async function loadEnsemble(model,v,p){
   const snow=keys.map((k,q)=>{
     const id=k.slice(name.length), t2=h['temperature_2m'+id], t8=elev<1300?h['temperature_850hPa'+id]:null;     // più in alto gli 850 hPa sono sottoterra
     if(!t2||!t2.some(x=>x!=null))return null;
-    let a=null,b=null;return all[q].map((x,i)=>{a=t2[i]??a;b=t8?t8[i]??b:null;return x&&a!=null?x*snowPart(a,b):0});
+    let a=null,b=null;return all[q].map((x,i)=>{a=t2[i]??a;b=t8?t8[i]??b:null;return x&&a!=null?x*snowPart(a+shift,b):0});
   }), typed=snow.every(Boolean);
   const sn=typed?snow.map(a=>{let c=0,k=0;const out=[0];for(let i=from;i<=end;i++){c+=a[i];if(i===keep[k]){out.push(c);k++}}return out}):null;
   // e anche momento per momento: blocchi di 6 ore che finiscono alle 00, 06, 12 e 18 UTC
@@ -579,8 +584,8 @@ function kindBar(){                            // una colonna ogni 6 ore: quanti
     '<div class="row"><small style="top:0">100</small><small style="bottom:0">0</small><div class="bars" role="img" aria-label="percentuale di scenari con neve, mista, pioggia o asciutto ogni 6 ore">'+
     B.t.map((t,i)=>{const a=x(t-6*HOUR), w=x(t)-a;return w<=0?'':`<u style="left:${a.toFixed(2)}%;width:${w.toFixed(2)}%">`+percent(B.k[i]).map((p,j)=>p?`<s style="height:${p}%;background:${KIND[j][1]}"></s>`:'').join('')+'</u>'}).join('')+'<em></em></div></div>';
   const pe=S.v==='c'?S.pe:S;
-  $('kindNote').textContent=`Pioggia o neve: stima scenario per scenario, alla quota di ${Math.round(pe.elev)} m. Neve fino a circa 0,5° a 2 metri, mista fino a 2°, poi pioggia`+
-    (MODELS[M].two?'. ICON non ha gli 850 hPa, quindi non vede l\'aria calda in quota.':pe.elev<1300?'; con aria calda a 850 hPa diventa pioggia anche se al suolo fa freddo.':'.')+
+  $('kindNote').textContent=`Pioggia o neve: stima scenario per scenario, alla quota di ${Math.round(pe.elev)} m. Neve fino a circa 0,5° a 2 metri, mista fino a 2°, poi pioggia. Scendendo dalla quota del modello conto 0,3° ogni 100 m, come succede di solito quando precipita in montagna`+
+    (MODELS[M].two?'. ICON non ha gli 850 hPa, quindi non vede l\'aria calda in quota.':pe.elev<1300?'. Con aria calda a 850 hPa diventa pioggia anche se al suolo fa freddo.':'.')+
     ' Asciutto vuol dire meno di 0,5 mm in 6 ore. Il fiocco nei giorni è la probabilità di almeno 1 cm circa di neve, anche mista. Al limite contano pochi decimi di grado: è una tendenza, non una certezza.';
 }
 function kindRead(t){
