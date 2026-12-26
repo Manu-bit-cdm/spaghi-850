@@ -101,7 +101,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .ramp{width:92px;height:8px;border-radius:4px}
 .ln{width:20px;height:0;border-top:3px solid #fff}
-.ln.ref{border-top:2px dashed #f2c14e}.ln.zero{border-top:2px solid #7fe3ff}
+.ln.ref{border-top:2px dashed #f2c14e}.ln.zero{border-top:2px solid #7fe3ff}.ln.ai{border-top-color:#58e6a0}
 
 .days{display:grid;grid-template-columns:repeat(var(--k,5),1fr);gap:8px}
 @media(min-width:760px){.days{grid-template-columns:repeat(var(--n,15),1fr);gap:6px}}
@@ -137,7 +137,7 @@ footer a{color:var(--rain)}
     <p class="tip" id="tip" role="status" hidden></p>
   </section>
   <nav class="pick" aria-label="Cosa mostrare">
-    <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button></div>
+    <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button><button data-m="google">Google</button></div>
     <div class="seg" role="group" aria-label="Variabile"><button data-v="t">Temperatura</button><button data-v="p">Precipitazioni</button><button data-v="c">Insieme</button></div>
     <p class="run" id="run" hidden></p>
   </nav>
@@ -153,7 +153,7 @@ footer a{color:var(--rain)}
     <div class="rel" id="rel"></div>
     <div class="legend">
       <span id="rampLeg"><i class="mono" style="font-style:normal" id="rampA"></i><i class="ramp" id="ramp"></i><i class="mono" style="font-style:normal" id="rampB"></i></span>
-      <span><i class="ln"></i>media scenari</span><span id="refLeg"><i class="ln ref"></i>riferimento</span><span id="zeroLeg"><i class="ln zero"></i>0 °C</span>
+      <span><i class="ln"></i>media scenari</span><span id="aiLeg" hidden><i class="ln ai"></i>AICON, corsa singola</span><span id="refLeg"><i class="ln ref"></i>riferimento</span><span id="zeroLeg"><i class="ln zero"></i>0 °C</span>
     </div>
   </section>
   <section class="card" id="daysBox" hidden>
@@ -161,6 +161,7 @@ footer a{color:var(--rain)}
     <p class="note" id="daysNote"></p>
     <p class="note" id="refNote"></p>
     <p class="note" id="kindNote" hidden></p>
+    <p class="note" id="aiNote" hidden>Linea verde: AICON, il modello di intelligenza artificiale del servizio meteo tedesco. È una corsa sola, senza scenari: dice cosa prevede, non quanto è incerto. Se sta dentro gli spaghi di ICON i due modelli sono d'accordo.</p>
     <p class="note" id="relNote"></p>
   </section>
 </main>
@@ -207,6 +208,7 @@ const MODELS={
   aifs:{name:'ECMWF AIFS ensemble, basato su intelligenza artificiale',ids:['ecmwf_aifs025_ensemble','ecmwf_aifs025'],short:'AIFS',meta:'ecmwf_aifs025_ensemble'},
   // Open-Meteo non ha gli scenari ICON a 850 hPa: la temperatura è quella a 2 metri
   icon:{name:'ICON ensemble del servizio meteo tedesco (DWD)',ids:['icon_global','dwd_icon_global_eps'],short:'ICON',meta:'dwd_icon_global_eps_native',two:true},
+  google:{name:'Google WeatherNext 2, basato su intelligenza artificiale',ids:['google_weathernext2_ensemble'],short:'Google',meta:'google_weathernext2_ensemble'},
 };
 const varOf=(m,v)=>v==='p'?'precipitation':MODELS[m].two?'temperature_2m':'temperature_850hPa';
 
@@ -284,6 +286,15 @@ async function getJSON(url,tries=3,wait=12000){
     return j;
   }
 }
+// AICON non ha scenari: una sola linea, da mettere sopra quelli di ICON. Se non arriva, la pagina va avanti senza
+const AI='#58e6a0';
+async function loadAicon(v,p){
+  const name=v==='p'?'precipitation':'temperature_2m';
+  const j=await getJSON(`https://api.open-meteo.com/v1/forecast?${geo(p)}&hourly=${name}&models=dwd_aicon_global_native&forecast_days=8&timezone=${encodeURIComponent(TZ)}`,2,7000);
+  const x=new Map();j.hourly.time.forEach((t,i)=>{const y=j.hourly[name][i];if(y!=null)x.set(parse(t),y)});
+  return x.size>24?x:null;
+}
+const sumAi=(x,a,b)=>{let c=0;for(let t=a+HOUR;t<=b;t+=HOUR){const y=x.get(t);if(y==null)return null;c+=y}return c};   // mm fra due istanti, null se manca un'ora
 async function loadRun(model){                     // da quale corsa vengono i dati
   const j=await getJSON(`https://ensemble-api.open-meteo.com/data/${MODELS[model].meta}/static/meta.json`,2,5000);
   if(!j.last_run_initialisation_time||Date.now()-j.last_run_initialisation_time*1000>2*DAY)throw new Error('corsa non indicata o ferma');
@@ -473,11 +484,11 @@ const G={};
 function geom(){
   const b=$('plot').getBoundingClientRect(), W=b.width,H=b.height,L=34,R=6,T=8,PH=S.v==='c'?Math.round(H*.3):0,B=36+(PH?PH+28:0);
   let y0,y1,dy=5;
-  if(S.v==='p'){const m=Math.max(5,S.top);dy=[1,2,5,10,20,25,50,100,200].find(x=>m/x<=6)||500;y0=0;y1=Math.ceil(m/dy)*dy}
-  else{const all=[...S.lo,...S.hi,...S.rf.filter(v=>v!=null),0];y0=Math.floor((Math.min(...all)-1)/5)*5;y1=Math.ceil((Math.max(...all)+1)/5)*5}
+  if(S.v==='p'){const m=Math.max(5,S.top,...(S.ai||[]));dy=[1,2,5,10,20,25,50,100,200].find(x=>m/x<=6)||500;y0=0;y1=Math.ceil(m/dy)*dy}
+  else{const all=[...S.lo,...S.hi,...S.rf.filter(v=>v!=null),...(S.ai||[]).filter(v=>v!=null),0];y0=Math.floor((Math.min(...all)-1)/5)*5;y1=Math.ceil((Math.max(...all)+1)/5)*5}
   const t0=S.t[0], t1=S.t[S.n-1];
   if(PH){                                      // fascia delle precipitazioni sotto le temperature
-    const top=Math.max(2,...S.b.m.map(m=>Math.max(...m)));G.py=[1,2,5,10,20,25,50].find(x=>top/x<=4)||100;
+    const top=Math.max(2,...S.b.m.map(m=>Math.max(...m)),...(S.b.ai||[]));G.py=[1,2,5,10,20,25,50].find(x=>top/x<=4)||100;
     G.pm=Math.ceil(top/G.py)*G.py;G.PY=v=>H-36-v/G.pm*PH;
   }
   Object.assign(G,{W,H,L,R,T,B,F:H-36,y0,y1,dy,t0,t1,X:t=>L+(t-t0)/(t1-t0)*(W-L-R),Y:v=>T+(y1-v)/(y1-y0)*(H-T-B)});
@@ -515,6 +526,7 @@ function base(){                               // tutto tranne il cursore, diseg
   if(S.v!=='p'){g.strokeStyle='#7fe3ff';g.lineWidth=1.5;g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke()}
   curve(S.avg,'#0c1320',6);curve(S.avg,'#ffffff',3);
   if(S.ref){curve(S.rf,'#0c1320',4);curve(S.rf,'#f2c14e',2,[6,4])}
+  if(S.ai){curve(S.ai,'#0c1320',5);curve(S.ai,AI,2.25)}
   if(S.v==='c')rain(g);
   G.base=c;G.r=r;
 }
@@ -535,6 +547,7 @@ function rain(g){                              // 6 ore per volta: bianco = medi
   }
   g.lineWidth=1;for(const [k,q] of [...buck].sort((a,b)=>a[0]-b[0])){g.strokeStyle=rgb(wet(k),.6);g.stroke(q)}
   for(const [col,lw] of [['#0c1320',5],['#ffffff',2.5]]){g.beginPath();B.avg.forEach((v,i)=>g.lineTo(X(B.t[i])-w/2,PY(v)));g.strokeStyle=col;g.lineWidth=lw;g.lineJoin='round';g.stroke()}
+  if(B.ai)for(const [col,lw] of [['#0c1320',4.5],[AI,2]]){g.beginPath();let on=false;B.ai.forEach((v,i)=>{if(v==null){on=false;return}const x=X(B.t[i])-w/2;on?g.lineTo(x,PY(v)):g.moveTo(x,PY(v));on=true});g.strokeStyle=col;g.lineWidth=lw;g.lineJoin='round';g.stroke()}
   g.restore();
 }
 function paint(){
@@ -545,19 +558,20 @@ function paint(){
   g.fillStyle='#fff';g.strokeStyle='#0c1320';g.lineWidth=2;g.beginPath();g.arc(x,G.Y(S.avg[cur]),5,0,7);g.fill();g.stroke();
   const i=cur,a=S.rf[i]==null?null:S.avg[i]-S.rf[i];
   $('read').innerHTML=`<span class="when">${fmt(S.t[i],{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}</span>`+
-    (S.v==='p'?`<span>da adesso <b>${mm(S.avg[i])} mm</b></span><span>8 su 10 fra <b>${mm(S.lo[i])}</b> e <b>${mm(S.hi[i])}</b></span><span>almeno 10 mm <b>${S.above[i]}/${S.cnt[i]}</b></span>`:
+    (S.v==='p'?`<span>da adesso <b>${mm(S.avg[i])} mm</b></span><span>8 su 10 fra <b>${mm(S.lo[i])}</b> e <b>${mm(S.hi[i])}</b></span><span>almeno 10 mm <b>${S.above[i]}/${S.cnt[i]}</b></span>${aiRead(i,' mm')}`:
     `<span>media <b>${nf(S.avg[i])}°</b></span>`+(a==null?'':`<span>scarto <b style="color:${rgb(tone(a).map(v=>Math.min(255,v+40)))}">${sgn(a)}°</b></span>`)+
-    `<span>da <b>${nf(S.lo[i])}°</b> a <b>${nf(S.hi[i])}°</b></span>`+(a==null?'':`<span>sopra <b>${S.above[i]}/${S.cnt[i]}</b></span>`)+rainRead(S.t[i]));
+    `<span>da <b>${nf(S.lo[i])}°</b> a <b>${nf(S.hi[i])}°</b></span>`+(a==null?'':`<span>sopra <b>${S.above[i]}/${S.cnt[i]}</b></span>`)+aiRead(i,'°')+rainRead(S.t[i]));
   const d=Math.floor((S.t[i]-(S.v==='p'&&i?1:0))/DAY)*DAY;     // in pioggia la mezzanotte chiude il giorno
   $('read').insertAdjacentHTML('beforeend',kindRead(S.t[i])+relRead(d));
   const at=(S.t[i]-G.t0)/(G.t1-G.t0)*100;document.querySelectorAll('.strip em,.bars em').forEach(e=>e.style.left=at+'%');
   document.querySelectorAll('.day').forEach(e=>e.classList.toggle('sel',+e.dataset.d===d));
 }
+const aiRead=(i,u)=>S.ai&&S.ai[i]!=null?`<span>AICON <b style="color:${AI}">${u==='°'?nf(S.ai[i])+u:mm(S.ai[i])+u}</b></span>`:'';
 function rainRead(t){
   if(S.v!=='c')return '';
   const B=S.b, i=B.t.findIndex(e=>t<e&&t>=e-6*HOUR);if(i<0)return '';
   const h=x=>new Date(x).getUTCHours();
-  return `<span class="when">pioggia fra le ${h(B.t[i]-6*HOUR)} e le ${h(B.t[i])}: <b>${mm(B.avg[i])} mm</b>, almeno 1 mm <b>${B.up[i]}/${B.m.length}</b></span>`;
+  return `<span class="when">pioggia fra le ${h(B.t[i]-6*HOUR)} e le ${h(B.t[i])}: <b>${mm(B.avg[i])} mm</b>, almeno 1 mm <b>${B.up[i]}/${B.m.length}</b>${B.ai&&B.ai[i]!=null?`, AICON <b style="color:${AI}">${mm(B.ai[i])} mm</b>`:''}</span>`;
 }
 function setCur(t){let b=0;S.t.forEach((x,i)=>{if(Math.abs(x-t)<Math.abs(S.t[b]-t))b=i});if(b!==cur){cur=b;paint()}}
 const pick=e=>{if(!S)return;const x=e.clientX-$('plot').getBoundingClientRect().left;setCur(G.t0+(x-G.L)/(G.W-G.L-G.R)*(G.t1-G.t0))};
@@ -659,6 +673,9 @@ function show(parts,v){
     const b=rainPart.e.b, col=i=>b.m.map(m=>m[i]);
     S.pe=computeP(rainPart.e);S.b={...b,avg:b.t.map((_,i)=>mean(col(i))),up:b.t.map((_,i)=>col(i).filter(x=>x>=1).length)};
   }
+  S.ai=!e.x?null:v==='p'?S.t.map(t=>sumAi(e.x,S.t[0],t)):S.t.map(t=>e.x.get(t)??null);
+  if(v==='c')S.b.ai=rainPart.e.x?S.b.t.map(t=>sumAi(rainPart.e.x,t-6*HOUR,t)):null;
+  $('aiLeg').hidden=$('aiNote').hidden=!S.ai&&!(S.b&&S.b.ai);
   $('plot').classList.toggle('tall',v==='c');
   $('chartBox').hidden=$('daysBox').hidden=false;$('errBox').hidden=true;$('main').classList.remove('load');
   panels();base();kindBar();relBar();setCur(keep);
@@ -686,7 +703,8 @@ function runLine(m){
 const jobs={}, pause={};
 async function part(m,v,p){                        // scarica una variabile, con la sua media di riferimento
   const key=p.id+'|'+m+v;if(fresh(store[key]))return store[key];
-  const [e,run]=await Promise.all([loadEnsemble(m,v,p),loadRun(m).catch(()=>null)]);
+  const [e,run,x]=await Promise.all([loadEnsemble(m,v,p),loadRun(m).catch(()=>null),m==='icon'?loadAicon(v,p).catch(()=>null):null]);
+  e.x=x;
   runs[m]=run;
   let ref=null,wait=false;
   if(v==='t'){
