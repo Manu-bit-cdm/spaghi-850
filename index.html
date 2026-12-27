@@ -83,6 +83,7 @@ h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
 .seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:400 .82rem 'Sora',sans-serif;cursor:pointer}
 .seg button[aria-pressed=true]{background:#2b3c5c;color:var(--txt);font-weight:600}
+.seg button[data-m]{flex:1 1 auto;padding:0 6px}
 .seg button:focus-visible{outline:2px solid var(--rain);outline-offset:1px}
 main.load .card:not(.inca){opacity:.4}
 .i{flex:none;width:44px;height:44px;margin:-14px -12px -14px -6px;border:0;background:none;color:var(--mut);display:inline-grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -184,7 +185,7 @@ footer a{color:var(--rain)}
   <section class="card inca" id="inca" aria-live="polite" hidden></section>
   <section class="card inca" id="ruc" hidden></section>
   <nav class="pick" aria-label="Cosa mostrare">
-    <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button><button data-m="google">Google</button></div>
+    <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button><button data-m="google">WeatherNext</button></div>
     <div class="seg" role="group" aria-label="Variabile"><button data-v="t">Temperatura</button><button data-v="p">Precipitazioni</button><button data-v="c">Insieme</button></div>
     <div class="runrow"><p class="run" id="run" hidden></p><button type="button" class="i" id="iModel"></button></div>
   </nav>
@@ -259,7 +260,7 @@ const MODELS={
   aifs:{name:'ECMWF AIFS ensemble, basato su intelligenza artificiale',ids:['ecmwf_aifs025_ensemble','ecmwf_aifs025'],short:'AIFS',meta:'ecmwf_aifs025_ensemble'},
   // Open-Meteo non ha gli scenari ICON a 850 hPa: la temperatura è quella a 2 metri
   icon:{name:'ICON ensemble del servizio meteo tedesco (DWD)',ids:['icon_global','dwd_icon_global_eps'],short:'ICON',meta:'dwd_icon_global_eps_native',two:true},
-  google:{name:'Google WeatherNext 2, basato su intelligenza artificiale',ids:['google_weathernext2_ensemble'],short:'Google',meta:'google_weathernext2_ensemble'},
+  google:{name:'Google WeatherNext 2, basato su intelligenza artificiale',ids:['google_weathernext2_ensemble'],short:'WeatherNext',meta:'google_weathernext2_ensemble'},
 };
 /* ---- schede informative: runs = ore UTC delle corse, lag = ore prima che Open-Meteo le pubblichi (misurate il 27/12/2026) ---- */
 const INFO={
@@ -296,7 +297,7 @@ const INFO={
     si:['Nelle verifiche del Centro europeo va meglio di ECMWF sulla temperatura a 2 metri, e sulla pioggia nella prima metà della previsione.','Arriva qualche ora prima di ECMWF.'],
     no:['Sottostima le piogge più forti, più di ECMWF.','Un dato ogni 6 ore: l\'orario di inizio e fine è approssimativo.','Anche lui vede montagne smussate.'],
     q:'Per la tendenza, insieme a ECMWF. Se concordano, il segnale è più solido.'},
-  google:{n:'Google',h:'Google WeatherNext 2',runs:[0,12],lag:10.3,d:'Il modello di intelligenza artificiale di Google DeepMind, con 64 scenari: il gruppo più numeroso di questa pagina.',
+  google:{n:'WeatherNext',h:'Google WeatherNext 2',runs:[0,12],lag:10.3,d:'Il modello di intelligenza artificiale di Google DeepMind, con 64 scenari: il gruppo più numeroso di questa pagina.',
     f:[['Dettaglio','circa 25 km, un dato ogni 6 ore'],['Arriva a','15 giorni'],['Scenari','64'],['Qui mostra','temperatura a 850 hPa e precipitazioni']],
     si:['Nelle verifiche di Google batte l\'ensemble di ECMWF su quasi tutto. Sono però verifiche fatte da chi lo produce.','Molti scenari, utili per capire l\'incertezza.'],
     no:['È il più giovane: qui da noi c\'è ancora poca esperienza.','Un dato ogni 6 ore e montagne smussate.','I dettagli locali della pioggia vanno presi con prudenza.'],
