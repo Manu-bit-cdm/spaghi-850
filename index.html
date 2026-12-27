@@ -834,28 +834,27 @@ async function nowcast(){
   if(!inInca(p)){$('inca').hidden=true;return}
   if(near3&&near3.id===p.id){drawInca();if(Date.now()-near3.ms<8*60000)return}else $('inca').hidden=true;
   try{
-    const j=await getJSON(`https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nowcast-v1-15min-1km?parameters=t2m,rr,pt&lat_lon=${p.lat},${p.lon}`,2,8000);
+    const j=await getJSON(`https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nowcast-v1-15min-1km?parameters=rr,pt&lat_lon=${p.lat},${p.lon}`,2,8000);
     const d=j.features[0].properties.parameters, at=x=>Date.parse(x.replace(/([+-]\d\d:\d\d)$/,':00$1'));
     if(me!==near3Job)return;
-    near3={id:p.id,ms:Date.now(),run:at(j.reference_time),rows:j.timestamps.map((t,i)=>({t:at(t),c:d.t2m.data[i],mm:d.rr.data[i]||0,k:d.pt.data[i]}))};
+    near3={id:p.id,ms:Date.now(),run:at(j.reference_time),rows:j.timestamps.map((t,i)=>({t:at(t),mm:d.rr.data[i],k:d.pt.data[i]}))};
     drawInca();
   }catch(e){}                                    // se manca, il resto della pagina non cambia
 }
 function drawInca(){
-  const box=$('inca'), rows=near3.rows.filter(x=>x.t>Date.now()&&x.c!=null);
+  const box=$('inca'), rows=near3.rows.filter(x=>x.t>Date.now()&&x.mm!=null);
   if(near3.id!==L.id||rows.length<3){box.hidden=true;return}
   const hm=t=>new Intl.DateTimeFormat('it-IT',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}).format(t);
   const wet=x=>x.mm>=.05, kindOf=x=>wet(x)?(PT[x.k]||['precipitazione','#3d8bff'])[0]:'', col=x=>(PT[x.k]||PT[1])[1];
   const g=[];rows.forEach(x=>{const k=kindOf(x), l=g[g.length-1];l&&l.k===k?l.b=x.t:g.push({k,a:x.t-Q,b:x.t})});
-  const falls=g.filter(x=>x.k), end=rows[rows.length-1].t, sum=rows.reduce((a,x)=>a+x.mm,0), t=rows.map(x=>x.c);
+  const falls=g.filter(x=>x.k), end=rows[rows.length-1].t, sum=rows.reduce((a,x)=>a+x.mm,0);
   const say=falls.slice(0,3).map((x,i)=>{
     const now=x.a<=Date.now(), n=i?x.k:x.k[0].toUpperCase()+x.k.slice(1);
     return `<b>${n}</b> `+(now?(x.b===end?'adesso e per tutte le prossime ore':'adesso, fino alle '+hm(x.b)):'dalle '+hm(x.a)+(x.b===end?'':' alle '+hm(x.b)));
   }).join(', poi ')+(falls.length>3?', poi ancora a tratti':'');
-  const lo=Math.min(...t), hi=Math.max(...t), temp=nf(lo)===nf(hi)?`${nf(lo)}°`:`da ${nf(lo)}° a ${nf(hi)}°`;
   const top=Math.max(1,...rows.map(x=>x.mm));
   box.innerHTML=`<div class="hd"><h2>Prossime ore, fino alle ${hm(end)}</h2><span>INCA delle ${hm(near3.run)}</span></div>`+
-    `<p>${say?say+`. In tutto ${mm(sum)} mm, ${temp}.`:`<b>Asciutto</b>, ${temp}.`}</p>`+
+    `<p>${say?say+`. In tutto ${mm(sum)} mm.`:'<b>Asciutto</b>.'}</p>`+
     (falls.some(x=>x.k==='pioggia che gela')?'<p class="ice">Attenzione: pioggia che gela al suolo, possibile ghiaccio sulle strade.</p>':'')+
     (say?`<div class="q" style="--c:${rows.length}" role="img" aria-label="Pioggia o neve ogni quarto d'ora">`+rows.map(x=>`<i style="height:${wet(x)?Math.max(6,x.mm/top*100):0}%;background:${col(x)}"></i>`).join('')+`</div><div class="ax"><span>${hm(rows[0].t-Q)}</span><span>più alta: ${mm(Math.max(...rows.map(x=>x.mm)))} mm in 15 min</span><span>${hm(end)}</span></div>`:'');
   box.hidden=false;
