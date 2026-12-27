@@ -52,6 +52,15 @@ h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:18px;background:transparent;color:var(--mut);font:400 .8rem 'Sora',sans-serif;cursor:pointer;white-space:nowrap}
 .chips button[aria-pressed=true]{background:#2b3c5c;color:var(--txt);font-weight:600}
+.inca{padding:14px 16px}
+.inca .hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.74rem;color:var(--mut)}
+.inca h2{margin:0;font-size:.88rem}
+.inca p{font-size:.92rem;line-height:1.45;margin-top:6px}
+.inca p b{font-weight:600}
+.inca p.ice{color:#ff9db0}
+.inca .q{display:grid;grid-template-columns:repeat(var(--c,12),1fr);gap:3px;height:58px;align-items:end;margin-top:12px;border-bottom:1px solid var(--line)}
+.inca .q i{display:block;border-radius:3px 3px 0 0;min-height:0}
+.inca .ax{display:flex;justify-content:space-between;font:.68rem 'Chivo Mono',monospace;color:var(--mut);margin-top:5px}
 .pick{display:grid;gap:8px}
 @media(min-width:620px){.pick{grid-template-columns:1fr 1fr;max-width:760px}.run{grid-column:1/-1}}
 .run{font-size:.8rem;line-height:1.5;color:var(--mut);padding:2px 4px 0}
@@ -136,6 +145,7 @@ footer a{color:var(--rain)}
     <div class="chips" id="chips"></div>
     <p class="tip" id="tip" role="status" hidden></p>
   </section>
+  <section class="card inca" id="inca" aria-live="polite" hidden></section>
   <nav class="pick" aria-label="Cosa mostrare">
     <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button><button data-m="google">Google</button></div>
     <div class="seg" role="group" aria-label="Variabile"><button data-v="t">Temperatura</button><button data-v="p">Precipitazioni</button><button data-v="c">Insieme</button></div>
@@ -165,7 +175,7 @@ footer a{color:var(--rain)}
     <p class="note" id="relNote"></p>
   </section>
 </main>
-<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · modello <span id="modelName"></span></footer>
+<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · prossime ore: INCA di <a href="https://data.hub.geosphere.at/dataset/nowcast-v1-15min-1km">GeoSphere Austria</a> (CC BY 4.0) · modello <span id="modelName"></span></footer>
 
 <script>
 'use strict';
@@ -798,6 +808,43 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
 });
 $('retry').onclick=refresh;
 
+/* ---- prossime 3 ore: INCA di GeoSphere Austria, 1 km, un dato ogni 15 minuti ---- */
+const Q=15*60000, ICE='#ff6f8b';
+const PT={1:['pioggia','#3d8bff'],3:['pioggia che gela',ICE],5:['neve','#f1f6ff'],7:['neve mista a pioggia','#b48cff']};
+let near3=null, near3Job=0;                      // {id, ms, run, rows:[{t: fine del quarto d'ora, c, mm, k}]}
+const inInca=p=>p.lat>45.51&&p.lat<49.47&&p.lon>8.11&&p.lon<17.73;
+async function nowcast(){
+  const p=L, me=++near3Job;
+  if(!inInca(p)){$('inca').hidden=true;return}
+  if(near3&&near3.id===p.id){drawInca();if(Date.now()-near3.ms<8*60000)return}else $('inca').hidden=true;
+  try{
+    const j=await getJSON(`https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nowcast-v1-15min-1km?parameters=t2m,rr,pt&lat_lon=${p.lat},${p.lon}`,2,8000);
+    const d=j.features[0].properties.parameters, at=x=>Date.parse(x.replace(/([+-]\d\d:\d\d)$/,':00$1'));
+    if(me!==near3Job)return;
+    near3={id:p.id,ms:Date.now(),run:at(j.reference_time),rows:j.timestamps.map((t,i)=>({t:at(t),c:d.t2m.data[i],mm:d.rr.data[i]||0,k:d.pt.data[i]}))};
+    drawInca();
+  }catch(e){}                                    // se manca, il resto della pagina non cambia
+}
+function drawInca(){
+  const box=$('inca'), rows=near3.rows.filter(x=>x.t>Date.now()&&x.c!=null);
+  if(near3.id!==L.id||rows.length<3){box.hidden=true;return}
+  const hm=t=>new Intl.DateTimeFormat('it-IT',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}).format(t);
+  const wet=x=>x.mm>=.05, kindOf=x=>wet(x)?(PT[x.k]||['precipitazione','#3d8bff'])[0]:'', col=x=>(PT[x.k]||PT[1])[1];
+  const g=[];rows.forEach(x=>{const k=kindOf(x), l=g[g.length-1];l&&l.k===k?l.b=x.t:g.push({k,a:x.t-Q,b:x.t})});
+  const falls=g.filter(x=>x.k), end=rows[rows.length-1].t, sum=rows.reduce((a,x)=>a+x.mm,0), t=rows.map(x=>x.c);
+  const say=falls.slice(0,3).map((x,i)=>{
+    const now=x.a<=Date.now(), n=i?x.k:x.k[0].toUpperCase()+x.k.slice(1);
+    return `<b>${n}</b> `+(now?(x.b===end?'adesso e per tutte le prossime ore':'adesso, fino alle '+hm(x.b)):'dalle '+hm(x.a)+(x.b===end?'':' alle '+hm(x.b)));
+  }).join(', poi ')+(falls.length>3?', poi ancora a tratti':'');
+  const lo=Math.min(...t), hi=Math.max(...t), temp=nf(lo)===nf(hi)?`${nf(lo)}°`:`da ${nf(lo)}° a ${nf(hi)}°`;
+  const top=Math.max(1,...rows.map(x=>x.mm));
+  box.innerHTML=`<div class="hd"><h2>Prossime ore, fino alle ${hm(end)}</h2><span>INCA delle ${hm(near3.run)}</span></div>`+
+    `<p>${say?say+`. In tutto ${mm(sum)} mm, ${temp}.`:`<b>Asciutto</b>, ${temp}.`}</p>`+
+    (falls.some(x=>x.k==='pioggia che gela')?'<p class="ice">Attenzione: pioggia che gela al suolo, possibile ghiaccio sulle strade.</p>':'')+
+    (say?`<div class="q" style="--c:${rows.length}" role="img" aria-label="Pioggia o neve ogni quarto d'ora">`+rows.map(x=>`<i style="height:${wet(x)?Math.max(6,x.mm/top*100):0}%;background:${col(x)}"></i>`).join('')+`</div><div class="ax"><span>${hm(rows[0].t-Q)}</span><span>più alta: ${mm(Math.max(...rows.map(x=>x.mm)))} mm in 15 min</span><span>${hm(end)}</span></div>`:'');
+  box.hidden=false;
+}
+
 /* ---- scelta della località ---- */
 function tip(t){$('tip').hidden=!t;$('tip').textContent=t||''}
 function chips(){
@@ -816,7 +863,7 @@ function go(p,stay){
   const same=p.id===L.id;L=p;fails=0;
   // la posizione del telefono non finisce mai nell'indirizzo della pagina
   history.replaceState(null,'',p===HOME||p.gps?location.pathname:link(p));
-  chips();if(!stay)$('chips').scrollLeft=0;if(same)marks();refresh();
+  chips();if(!stay)$('chips').scrollLeft=0;if(same)marks();refresh();nowcast();
 }
 const link=p=>location.pathname+'?'+new URLSearchParams({loc:p.n,lat:p.lat,lon:p.lon,...(p.h==null?{}:{h:p.h})});
 let ask=0,wait4=0,hits=[];
@@ -873,10 +920,10 @@ recent.forEach(async(p,i)=>{
   }catch(e){}
 });
 const due=()=>{if(!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
-document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due()});addEventListener('online',()=>{fails=0;due()});setInterval(due,5*60000);
+document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden)nowcast()});addEventListener('online',()=>{fails=0;due();nowcast()});setInterval(()=>{due();if(!document.hidden)nowcast()},5*60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
 if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});
-refresh();
+refresh();nowcast();
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
