@@ -61,6 +61,21 @@ h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
 .inca .q{display:grid;grid-template-columns:repeat(var(--c,12),1fr);gap:3px;height:58px;align-items:end;margin-top:12px;border-bottom:1px solid var(--line)}
 .inca .q i{display:block;border-radius:3px 3px 0 0;min-height:0}
 .inca .ax{display:flex;justify-content:space-between;font:.68rem 'Chivo Mono',monospace;color:var(--mut);margin-top:5px}
+.inca .q.two{position:relative;height:74px}
+.inca .q.two i{align-self:end;grid-row:1}
+.inca .q.two i.nb{background:#2c4166}
+.inca .key{display:flex;gap:14px;flex-wrap:wrap;font-size:.74rem;color:var(--mut);margin-top:8px}
+.inca .key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.inca .big{border-left:3px solid #ff9d3c;padding-left:10px}
+.inca h3{font-size:.8rem;font-weight:600;margin:16px 0 0}
+.inca .rucmap{display:flex;gap:14px;align-items:center;margin-top:8px}
+.inca .rucmap svg{width:min(56%,230px);height:auto;flex:none}
+.inca .rucmap span{font-size:.76rem;line-height:1.5;color:var(--mut)}
+.inca table{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:6px}
+.inca th{font-weight:300;color:var(--mut);font-size:.74rem;text-align:left;padding:4px 0}
+.inca td{padding:6px 0;border-top:1px solid var(--line)}
+.inca th+th,.inca td+td{text-align:right}
+.inca p.note{font-size:.76rem;color:var(--mut)}
 .pick{display:grid;gap:8px}
 @media(min-width:620px){.pick{grid-template-columns:1fr 1fr;max-width:760px}.run{grid-column:1/-1}}
 .run{font-size:.8rem;line-height:1.5;color:var(--mut);padding:2px 4px 0}
@@ -146,6 +161,7 @@ footer a{color:var(--rain)}
     <p class="tip" id="tip" role="status" hidden></p>
   </section>
   <section class="card inca" id="inca" aria-live="polite" hidden></section>
+  <section class="card inca" id="ruc" hidden></section>
   <nav class="pick" aria-label="Cosa mostrare">
     <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button><button data-m="google">Google</button></div>
     <div class="seg" role="group" aria-label="Variabile"><button data-v="t">Temperatura</button><button data-v="p">Precipitazioni</button><button data-v="c">Insieme</button></div>
@@ -175,7 +191,7 @@ footer a{color:var(--rain)}
     <p class="note" id="relNote"></p>
   </section>
 </main>
-<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · prossime ore: INCA di <a href="https://data.hub.geosphere.at/dataset/nowcast-v1-15min-1km">GeoSphere Austria</a> (CC BY 4.0) · modello <span id="modelName"></span></footer>
+<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · prossime ore: INCA di <a href="https://data.hub.geosphere.at/dataset/nowcast-v1-15min-1km">GeoSphere Austria</a> (CC BY 4.0) · fino a domani: ICON-D2-RUC del <a href="https://www.dwd.de/">DWD</a> · modello <span id="modelName"></span></footer>
 
 <script>
 'use strict';
@@ -845,6 +861,108 @@ function drawInca(){
   box.hidden=false;
 }
 
+/* ---- fino a domani: ICON-D2-RUC del servizio meteo tedesco, 2 km, una corsa ogni ora, 27 ore ----
+   Non guarda solo il paese: legge 37 punti entro 20 km, perché un temporale fermo può stare a pochi km
+   (Versa, 16-17 novembre 2025). Le corse passate sono conservate da Open-Meteo ogni 3 ore. */
+const RUC='dwd_icon_d2_ruc_native', H3=3*HOUR, STEP=20/3;
+const RING=[];                                   // esagoni: x km verso est, y km verso nord; il primo è il centro
+for(let r=-3;r<=3;r++)for(let q=-3;q<=3;q++)if(Math.abs(q+r)<=3)RING.push({x:STEP*(q+r/2),y:STEP*Math.sqrt(3)/2*r});
+RING.sort((a,b)=>Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y));
+const inRuc=p=>p.lat>43.4&&p.lat<57.8&&p.lon>-3.5&&p.lon<20;
+const WIND=['nord','nord-est','est','sud-est','sud','sud-ovest','ovest','nord-ovest'];
+const SCALE=[[150,'#a32bd6'],[100,'#b3001b'],[70,'#ff4d6d'],[50,'#ff8a2a'],[30,'#f7d93b'],[20,'#54c934'],[10,'#1f8f4d'],[5,'#2f6fe0'],[1,'#2b4f8f'],[-1,'#1b2740']];
+const shade=v=>SCALE.find(x=>v>=x[0])[1];
+let ruc=null, rucJob=0;                          // {id, ms, runs:[{init, t:[ore], v:[punti][ore], c:[temperatura qui]}]}, la più nuova per prima
+async function rucGet(p,init,past){
+  const lat=RING.map(o=>(p.lat+o.y/111.2).toFixed(4)), lon=RING.map(o=>(p.lon+o.x/(111.2*Math.cos(p.lat*Math.PI/180))).toFixed(4));
+  const u=(past?'https://single-runs-api':'https://api')+`.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation,temperature_2m&models=${RUC}&forecast_hours=${past?28:30}&timeformat=unixtime&timezone=GMT&cell_selection=nearest`+(past?'&run='+new Date(init).toISOString().slice(0,16):'');
+  const j=await getJSON(u,2,12000);
+  if(!Array.isArray(j)||j.length!==RING.length)throw Error('ruc');
+  const T=j[0].hourly.time.map(x=>x*1000), ok=T.map((t,i)=>t>init&&j.every(x=>x.hourly.precipitation[i]!=null)), cut=a=>a.filter((_,i)=>ok[i]);
+  if(!ok.some(Boolean))throw Error('ruc');
+  return {init,t:cut(T),v:j.map(x=>cut(x.hourly.precipitation)),c:cut(j[0].hourly.temperature_2m)};
+}
+async function rapid(){
+  const p=L, me=++rucJob, key='ruc|'+p.id, mine=()=>me===rucJob;
+  if(!inRuc(p)){$('ruc').hidden=true;return}
+  if(!ruc||ruc.id!==p.id){
+    $('ruc').hidden=true;ruc=null;
+    if(!p.gps)try{
+      const o=(await db).transaction('dati').objectStore('dati'), c=await new Promise((ok,no)=>{const q=o.get(key);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+      if(!mine())return;
+      if(c)ruc=c;
+    }catch(e){}
+    if(!mine())return;
+  }
+  if(ruc)drawRuc();
+  if(ruc&&Date.now()-ruc.ms<10*60000)return;
+  try{
+    const m=await getJSON(`https://api.open-meteo.com/data/${RUC}/static/meta.json`,2,8000), init=m.last_run_initialisation_time*1000;
+    if(!mine())return;
+    let runs=ruc?ruc.runs:[];
+    if(!runs[0]||runs[0].init<init){
+      const now=await rucGet(p,init);if(!mine())return;
+      runs=[now,...runs];
+    }
+    const put=()=>{
+      runs=runs.filter((r,i,a)=>init-r.init<=12*HOUR&&a.findIndex(x=>x.init===r.init)===i).sort((a,b)=>b.init-a.init);
+      ruc={id:p.id,ms:Date.now(),runs};drawRuc();if(!p.gps)keep(key,ruc);
+    };
+    put();
+    // le corse di 3, 6 e 9 ore fa: servono solo per il confronto, quindi arrivano dopo
+    const first=Math.floor((init-1)/H3)*H3;
+    for(const a of [first,first-H3,first-2*H3]){
+      if(runs.some(r=>r.init===a))continue;
+      try{const old=await rucGet(p,a,true);if(!mine())return;runs=[...runs,old];put()}catch(e){if(!mine())return}
+    }
+  }catch(e){}                                    // se manca, il resto della pagina non cambia
+}
+function rucSum(r,from,to){                      // pioggia fra due ore: qui, e nel punto più colpito entro 20 km
+  const k=r.t.map((t,i)=>t>from&&t<=to?i:-1).filter(i=>i>=0), all=r.v.map(a=>k.reduce((s,i)=>s+a[i],0));
+  let six=0;r.v.forEach(a=>{for(let n=0;n<k.length;n++){let s=0;for(let j=n;j<Math.min(n+6,k.length);j++)s+=a[k[j]];six=Math.max(six,s)}});
+  const w=all.indexOf(Math.max(...all));
+  return {k,all,here:all[0],max:all[w],w,six,big:six>=50||all[w]>=80};
+}
+function rucWhere(i,short){
+  const o=RING[i], d=Math.hypot(o.x,o.y);if(!i)return 'qui';
+  const n=WIND[Math.round(Math.atan2(o.x,o.y)*4/Math.PI+8)%8];
+  return short?n:`circa ${Math.round(d)} km verso ${n}`;
+}
+function drawRuc(){
+  const box=$('ruc'), now=Date.now(), r=ruc&&ruc.id===L.id&&ruc.runs[0];
+  const end=r?r.t[r.t.length-1]:0;
+  if(!r||end-now<6*HOUR){box.hidden=true;return}
+  const hm=t=>new Intl.DateTimeFormat('it-IT',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}).format(t);
+  const dayOf=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:TZ}).format(t);
+  const at=t=>hm(t)+(dayOf(t)===dayOf(now)?'':' di domani');
+  const m=v=>v>=10?nf(v,0):mm(v), a=rucSum(r,now,end), hours=a.k.map(i=>({t:r.t[i],h:r.v[0][i],n:Math.max(...r.v.map(x=>x[i])),c:r.c[i]}));
+  // qui
+  const wet=hours.filter(x=>x.h>=.1); let say;
+  if(a.here<.2)say=a.max<.5?'<b>Asciutto</b> qui e nel raggio di 20 km.':'Qui <b>quasi niente</b>.';
+  else{
+    const cold=wet.reduce((s,x)=>s+x.h*(x.c??9),0)/wet.reduce((s,x)=>s+x.h,0), top=wet.reduce((x,y)=>y.h>x.h?y:x);
+    const what=cold<=.8?' di neve, contati come acqua':cold<=2?' fra pioggia e neve':'';
+    say=`Qui <b>${m(a.here)} mm</b>${what}, ${wet[0].t-HOUR<=now?'da adesso':'dalle '+at(wet[0].t-HOUR)} alle ${at(wet[wet.length-1].t)}${wet.length>2?`, più forte verso le ${hm(top.t)}`:''}.`;
+  }
+  if(a.max>=.5)say+=a.max>=2&&a.w&&a.max>a.here*1.25?` Nei dintorni fino a <b>${m(a.max)} mm</b>, a ${rucWhere(a.w)}.`:a.here>=.2?' Nei dintorni più o meno lo stesso.':` Nei dintorni al massimo ${m(a.max)} mm.`;
+  // confronto sulle ore che tutte le corse hanno in comune
+  const runs=ruc.runs.filter(x=>x.t[x.t.length-1]-now>=8*HOUR).slice(0,5), to=Math.min(...runs.map(x=>x.t[x.t.length-1])), cmp=runs.map(x=>({r:x,...rucSum(x,now,to)}));
+  const n=cmp.length, bigs=cmp.filter(x=>x.big).length, many=runs.length>1;let alert='';
+  if(a.big)alert=(bigs>=3&&bigs>=n*.75?`<b>Piogge molto forti, segnale solido:</b> ${bigs===n?'le vedono tutte le ultime '+n+' corse':'le vedono '+bigs+' corse su '+n}.`
+    :many?`<b>Possibili piogge molto forti, segnale ancora incerto:</b> nelle ore in comune ${bigs?bigs===1?`le vede una corsa su ${n}`:`le vedono ${bigs} corse su ${n}`:'non le vede ancora nessuna corsa'}.`:'<b>Possibili piogge molto forti.</b> Per ora ho una corsa sola.')+' Il posto può spostarsi di 10-20 km e la quantità può essere anche il doppio.';
+  else if(bigs)alert=`<b>Da ricontrollare:</b> ${bigs===1?'una corsa su '+n+' vedeva':bigs+' corse su '+n+' vedevano'} piogge molto forti entro 20 km, l'ultima no.`;
+  const peak=Math.max(1,...hours.map(x=>x.n)), rows=a.max>=.5, s=STEP/Math.sqrt(3)*.96;
+  const hex=o=>[0,1,2,3,4,5].map(i=>{const g=Math.PI/3*i+Math.PI/6;return (o.x+s*Math.cos(g)).toFixed(2)+','+(-o.y+s*Math.sin(g)).toFixed(2)}).join(' ');
+  const table=many&&cmp.some(x=>x.max>=2);
+  box.innerHTML=`<div class="hd"><h2>Fino alle ${at(end)}</h2><span>RUC delle ${hm(r.init)}</span></div><p>${say}</p>`+
+    (alert?`<p class="big">${alert}</p><p class="note">È quello che dice il modello, non un'allerta: per quella vale la Protezione Civile.</p>`:'')+
+    (rows?`<div class="q two" style="--c:${hours.length}" role="img" aria-label="Pioggia ora per ora, qui e nel punto più colpito entro 20 km">`+hours.map((x,i)=>`<i class="nb" style="grid-column:${i+1};height:${x.n>=.1?Math.max(4,x.n/peak*100):0}%"></i><i style="grid-column:${i+1};height:${x.h>=.1?Math.max(4,x.h/peak*100):0}%;background:${x.c!=null&&x.c<=.8?'#f1f6ff':'#4aa3ff'}"></i>`).join('')+
+      `</div><div class="ax"><span>${hm(hours[0].t-HOUR)}</span><span>più alta: ${m(peak===1?Math.max(...hours.map(x=>x.n)):peak)} mm in un'ora</span><span>${hm(end)}</span></div><div class="key"><span><i style="background:#4aa3ff"></i>qui</span><span><i style="background:#2c4166"></i>massimo entro 20 km</span></div>`:'')+
+    (a.max>=5?`<h3>Dove cade, mm in totale</h3><div class="rucmap"><svg viewBox="-24.5 -23 49 46" role="img" aria-label="Mappa della pioggia prevista entro 20 km, nord in alto">`+RING.map((o,i)=>`<polygon points="${hex(o)}" fill="${shade(a.all[i])}"${i?'':' stroke="#fff" stroke-width=".7"'}/><text x="${o.x.toFixed(2)}" y="${(-o.y+.95).toFixed(2)}" text-anchor="middle" font-size="2.7" font-family="Chivo Mono,monospace" fill="${a.all[i]>=20&&a.all[i]<70?'#101522':'#fff'}">${nf(a.all[i],0)}</text>`).join('')+`</svg><span>Al centro, col bordo bianco, ${L.gps?'dove sei tu':L.n.replace(/[<>&]/g,'')}. Nord in alto, il bordo è a circa 20 km.</span></div>`:'')+
+    (table?`<h3>Le ultime corse, fino alle ${at(to)}</h3><table><tr><th>corsa delle</th><th>qui</th><th>massimo entro 20 km</th></tr>`+cmp.map(x=>`<tr><td>${hm(x.r.init)}</td><td>${m(x.here)} mm</td><td>${m(x.max)} mm${x.max>=1&&x.w?', '+rucWhere(x.w,true):''}</td></tr>`).join('')+'</table>':'');
+  box.hidden=false;
+}
+
 /* ---- scelta della località ---- */
 function tip(t){$('tip').hidden=!t;$('tip').textContent=t||''}
 function chips(){
@@ -863,7 +981,7 @@ function go(p,stay){
   const same=p.id===L.id;L=p;fails=0;
   // la posizione del telefono non finisce mai nell'indirizzo della pagina
   history.replaceState(null,'',p===HOME||p.gps?location.pathname:link(p));
-  chips();if(!stay)$('chips').scrollLeft=0;if(same)marks();refresh();nowcast();
+  chips();if(!stay)$('chips').scrollLeft=0;if(same)marks();refresh();nowcast();rapid();
 }
 const link=p=>location.pathname+'?'+new URLSearchParams({loc:p.n,lat:p.lat,lon:p.lon,...(p.h==null?{}:{h:p.h})});
 let ask=0,wait4=0,hits=[];
@@ -920,10 +1038,10 @@ recent.forEach(async(p,i)=>{
   }catch(e){}
 });
 const due=()=>{if(!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
-document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden)nowcast()});addEventListener('online',()=>{fails=0;due();nowcast()});setInterval(()=>{due();if(!document.hidden)nowcast()},5*60000);
+document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden){nowcast();rapid()}});addEventListener('online',()=>{fails=0;due();nowcast();rapid()});setInterval(()=>{due();if(!document.hidden){nowcast();rapid()}},5*60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
 if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});
-refresh();nowcast();
+refresh();nowcast();rapid();
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
