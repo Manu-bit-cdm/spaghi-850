@@ -901,10 +901,11 @@ async function rapid(){
     if(!mine())return;
     let runs=ruc?ruc.runs:[];
     if(!runs[0]||runs[0].init<init){
-      const now=await rucGet(p,init);if(!mine())return;
-      runs=[now,...runs];
+      try{const now=await rucGet(p,init);if(!mine())return;runs=[now,...runs]}
+      catch(e){if(!mine())return}                // senza l'ultima corsa bastano quelle di poche ore prima
     }
     const put=()=>{
+      if(!runs.length)return;
       runs=runs.filter((r,i,a)=>init-r.init<=12*HOUR&&a.findIndex(x=>x.init===r.init)===i).sort((a,b)=>b.init-a.init);
       ruc={id:p.id,ms:Date.now(),runs};drawRuc();if(!p.gps)keep(key,ruc);
     };
