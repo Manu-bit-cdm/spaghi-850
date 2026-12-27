@@ -267,11 +267,13 @@ const INFO={
     f:[['Dettaglio','1 km, un dato ogni 15 minuti'],['Arriva a','3 ore'],['Si aggiorna','ogni 15 minuti'],['Scenari','nessuno, una previsione sola']],
     si:['Il più preciso sulla pioggia già in corso: quando arriva, quando smette.','Si corregge ogni quarto d\'ora con i dati veri.'],
     no:['Fa fatica con i temporali che devono ancora nascere o che si rigenerano sul posto.','Oltre un\'ora o due perde precisione in fretta.','La temperatura può essere falsata, per questo qui non la mostro. Vicino a 0° può quindi sbagliare anche fra pioggia e neve.'],
+    x:'È l\'ultimo anello: quando il temporale c\'è già, dice dove sta andando e se insiste sullo stesso posto. Il preavviso però è di un\'ora o due, e se il temporale continua a rigenerarsi può farlo finire troppo presto.',
     q:'Per decidere adesso: esco, aspetto, porto l\'ombrello.'},
   ruc:{n:'RUC',h:'ICON-D2-RUC, fino a domani',d:'Il modello rapido del servizio meteo tedesco (DWD). Ricalcola l\'atmosfera ogni ora, con un dettaglio che gli permette di far nascere i singoli temporali.',
     f:[['Dettaglio','circa 2 km, ora per ora'],['Arriva a','27 ore'],['Si aggiorna','ogni ora, visibile circa un\'ora dopo'],['Scenari','nessuno: per questo confronto le ultime corse']],
     si:['Vede temporali fermi e piogge concentrate che i modelli globali non possono vedere.','Se più corse di fila insistono, il segnale è serio. Il 16 novembre 2025, prima dell\'alluvione di Versa, la corsa delle 13 metteva già oltre 150 mm in una striscia a pochi km da Cormons.'],
     no:['Può sbagliare il posto di 10-20 km: guarda sempre anche il massimo nei dintorni.','Le quantità possono essere molto diverse da quelle vere, anche il doppio.','Una corsa sola può essere un caso.'],
+    x:'È qui che fa la differenza. Temporali fermi, nubifragi e rovesci violenti sono larghi pochi km: per un modello globale sono più piccoli di un quadretto, per il RUC no. Di solito dà alcune ore di preavviso. Prendilo come segnale che può succedere in zona, non come il punto e i millimetri esatti. E se non vede niente, non è una garanzia.',
     q:'Per oggi e domani, soprattutto con temporali o Scirocco forte.'},
   icon:{n:'ICON',h:'ICON ensemble',runs:[0,12],lag:3.9,d:'Il modello globale del servizio meteo tedesco (DWD), ripetuto 40 volte con partenze leggermente diverse: ogni linea è uno scenario possibile.',
     f:[['Dettaglio','circa 13 km, ora per ora'],['Arriva a','7 giorni e mezzo'],['Scenari','40'],['Qui mostra','temperatura a 2 metri e precipitazioni']],
@@ -287,6 +289,7 @@ const INFO={
     f:[['Dettaglio','circa 25 km nei dati usati qui, un dato ogni 3 ore'],['Arriva a','15 giorni, 6 con le corse 06Z e 18Z'],['Scenari','51'],['Qui mostra','temperatura a 850 hPa e precipitazioni']],
     si:['Fra i più affidabili dai 3 ai 10 giorni.','Tanti scenari: l\'apertura degli spaghi dice bene quanto fidarsi.','Ha gli 850 hPa, quindi riconosce l\'aria calda in quota che trasforma la neve in pioggia.'],
     no:['È l\'ultimo ad arrivare.','Vede montagne smussate: a Tarvisio crede di stare a circa 1.180 m invece di 732. Qui la quota la correggo io, ma resta una stima.','Non vede i singoli temporali.'],
+    x:'Avvisa giorni prima che si prepara una situazione pericolosa, per esempio Scirocco forte e tanta pioggia sulle Prealpi. Dove cadrà il peggio lo dicono poi il RUC, il giorno stesso, e INCA nelle ultime ore.',
     q:'Per la tendenza da 3 a 10 giorni. Oltre, guarda solo se sale o scende.'},
   aifs:{n:'AIFS',h:'AIFS ensemble',runs:[0,6,12,18],lag:8.2,d:'Il modello del Centro europeo basato su intelligenza artificiale, con 51 scenari. Parte dagli stessi dati di ECMWF ma arriva alla previsione per un\'altra strada.',
     f:[['Dettaglio','circa 25 km, un dato ogni 6 ore'],['Arriva a','15 giorni'],['Scenari','51'],['Qui mostra','temperatura a 850 hPa e precipitazioni']],
@@ -306,7 +309,7 @@ function sheet(k){
   const f=o.runs?[...o.f.slice(0,2),['Si aggiorna',`${o.runs.length} volte al giorno: ${o.runs.map(r=>String(r).padStart(2,'0')+'Z').join(', ')}`],['Qui arriva verso le',o.runs.map(r=>at(r+o.lag)).sort().join(', ')],...o.f.slice(2)]:o.f;
   $('sheetH').textContent=o.h;
   $('sheetT').innerHTML=Object.keys(INFO).map(x=>`<button type="button" data-i="${x}" aria-pressed="${x===k}">${INFO[x].n}</button>`).join('');
-  $('sheetB').innerHTML=`<p>${o.d}</p><dl>${f.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h3>Punti forti</h3>${ul(o.si,'')}<h3>Punti deboli</h3>${ul(o.no,' class="no"')}<h3>Quando guardarlo</h3><p>${o.q}</p>`;
+  $('sheetB').innerHTML=`<p>${o.d}</p><dl>${f.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h3>Punti forti</h3>${ul(o.si,'')}<h3>Punti deboli</h3>${ul(o.no,' class="no"')}${o.x?`<h3>Con i fenomeni estremi</h3><p>${o.x}</p>`:''}<h3>Quando guardarlo</h3><p>${o.q}</p>`+(o.x?'<p class="note" style="margin-top:14px">Per la sicurezza valgono sempre le allerte della Protezione Civile.</p>':'');
   if(!$('sheet').open){$('sheet').showModal();document.documentElement.style.overflow='hidden'}
   $('sheetB').scrollTop=0;
   const t=$('sheetT').querySelector('[aria-pressed=true]');$('sheetT').scrollLeft=t.offsetLeft-$('sheetT').offsetLeft-60;
