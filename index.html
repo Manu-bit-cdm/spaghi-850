@@ -84,6 +84,7 @@ h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
 .seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:400 .82rem 'Sora',sans-serif;cursor:pointer}
 .seg button[aria-pressed=true]{background:#2b3c5c;color:var(--txt);font-weight:600}
 .seg button[data-m]{flex:1 1 auto;padding:0 6px}
+.seg.lev{padding:2px;background:transparent}.seg.lev button{min-height:36px;font-size:.78rem}.seg[hidden]{display:none}.seg button:disabled{opacity:.45;cursor:default}
 .seg button:focus-visible{outline:2px solid var(--rain);outline-offset:1px}
 main.load .card:not(.inca){opacity:.4}
 .i{flex:none;width:44px;height:44px;margin:-14px -12px -14px -6px;border:0;background:none;color:var(--mut);display:inline-grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -187,6 +188,7 @@ footer a{color:var(--rain)}
   <nav class="pick" aria-label="Cosa mostrare">
     <div class="seg" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button><button data-m="google">WeatherNext</button></div>
     <div class="seg" role="group" aria-label="Variabile"><button data-v="t">Temperatura</button><button data-v="p">Precipitazioni</button><button data-v="c">Insieme</button></div>
+    <div class="seg lev" id="lev" role="group" aria-label="Quota della temperatura"><button data-q="8">850 hPa</button><button data-q="2">2 metri</button></div>
     <div class="runrow"><p class="run" id="run" hidden></p><button type="button" class="i" id="iModel"></button></div>
   </nav>
   <section class="card" id="errBox" hidden>
@@ -287,18 +289,18 @@ const INFO={
     no:['Non dice quanto è incerto.','Come altri modelli di questo tipo può smussare i picchi di pioggia.'],
     q:'Per vedere se ICON è confermato oppure no.'},
   ifs:{n:'ECMWF',h:'ECMWF ensemble',runs:[0,6,12,18],lag:11,d:'Il modello del Centro europeo, il riferimento per le previsioni a medio termine. Risolve le equazioni della fisica in 51 scenari.',
-    f:[['Dettaglio','circa 25 km nei dati usati qui, un dato ogni 3 ore'],['Arriva a','15 giorni, 6 con le corse 06Z e 18Z'],['Scenari','51'],['Qui mostra','temperatura a 850 hPa e precipitazioni']],
+    f:[['Dettaglio','circa 25 km nei dati usati qui, un dato ogni 3 ore'],['Arriva a','15 giorni, 6 con le corse 06Z e 18Z'],['Scenari','51'],['Qui mostra','temperatura a 850 hPa o a 2 metri, precipitazioni']],
     si:['Fra i più affidabili dai 3 ai 10 giorni.','Tanti scenari: l\'apertura degli spaghi dice bene quanto fidarsi.','Ha gli 850 hPa, quindi riconosce l\'aria calda in quota che trasforma la neve in pioggia.'],
     no:['È l\'ultimo ad arrivare.','Vede montagne smussate: a Tarvisio crede di stare a circa 1.180 m invece di 732. Qui la quota la correggo io, ma resta una stima.','Non vede i singoli temporali.'],
     x:'Avvisa giorni prima che si prepara una situazione pericolosa, per esempio Scirocco forte e tanta pioggia sulle Prealpi. Dove cadrà il peggio lo dicono poi il RUC, il giorno stesso, e INCA nelle ultime ore.',
     q:'Per la tendenza da 3 a 10 giorni. Oltre, guarda solo se sale o scende.'},
   aifs:{n:'AIFS',h:'AIFS ensemble',runs:[0,6,12,18],lag:8.2,d:'Il modello del Centro europeo basato su intelligenza artificiale, con 51 scenari. Parte dagli stessi dati di ECMWF ma arriva alla previsione per un\'altra strada.',
-    f:[['Dettaglio','circa 25 km, un dato ogni 6 ore'],['Arriva a','15 giorni'],['Scenari','51'],['Qui mostra','temperatura a 850 hPa e precipitazioni']],
+    f:[['Dettaglio','circa 25 km, un dato ogni 6 ore'],['Arriva a','15 giorni'],['Scenari','51'],['Qui mostra','temperatura a 850 hPa o a 2 metri, precipitazioni']],
     si:['Nelle verifiche del Centro europeo va meglio di ECMWF sulla temperatura a 2 metri, e sulla pioggia nella prima metà della previsione.','Arriva qualche ora prima di ECMWF.'],
     no:['Sottostima le piogge più forti, più di ECMWF.','Un dato ogni 6 ore: l\'orario di inizio e fine è approssimativo.','Anche lui vede montagne smussate.'],
     q:'Per la tendenza, insieme a ECMWF. Se concordano, il segnale è più solido.'},
   google:{n:'WeatherNext',h:'Google WeatherNext 2',runs:[0,12],lag:10.3,d:'Il modello di intelligenza artificiale di Google DeepMind, con 64 scenari: il gruppo più numeroso di questa pagina.',
-    f:[['Dettaglio','circa 25 km, un dato ogni 6 ore'],['Arriva a','15 giorni'],['Scenari','64'],['Qui mostra','temperatura a 850 hPa e precipitazioni']],
+    f:[['Dettaglio','circa 25 km, un dato ogni 6 ore'],['Arriva a','15 giorni'],['Scenari','64'],['Qui mostra','temperatura a 850 hPa o a 2 metri, precipitazioni']],
     si:['Nelle verifiche di Google batte l\'ensemble di ECMWF su quasi tutto. Sono però verifiche fatte da chi lo produce.','Molti scenari, utili per capire l\'incertezza.'],
     no:['È il più giovane: qui da noi c\'è ancora poca esperienza.','Un dato ogni 6 ore e montagne smussate.','I dettagli locali della pioggia vanno presi con prudenza.'],
     q:'Come terzo parere sulla tendenza, dopo ECMWF e AIFS.'}
@@ -316,7 +318,7 @@ function sheet(k){
   const t=$('sheetT').querySelector('[aria-pressed=true]');$('sheetT').scrollLeft=t.offsetLeft-$('sheetT').offsetLeft-60;
 }
 
-const varOf=(m,v)=>v==='p'?'precipitation':MODELS[m].two?'temperature_2m':'temperature_850hPa';
+const varOf=(m,v)=>v==='p'?'precipitation':v==='g'||MODELS[m].two?'temperature_2m':'temperature_850hPa';
 
 /* ---- località ---- */
 const spot=(n,s,lat,lon,x={})=>({n,s,lat:+(+lat).toFixed(4),lon:+(+lon).toFixed(4),h:null,get id(){return +this.lat.toFixed(2)+','+ +this.lon.toFixed(2)},...x});
@@ -407,7 +409,7 @@ async function loadRun(model){                     // da quale corsa vengono i d
   return {init:j.last_run_initialisation_time*1000,end:j.data_end_time*1000,every:(j.update_interval_seconds||21600)*1000};
 }
 async function loadEnsemble(model,v,p){
-  const name=varOf(model,v), two=!!MODELS[model].two, ask=v==='t'?name:[name,'temperature_2m',...(two?[]:['temperature_850hPa'])].join();
+  const name=varOf(model,v), two=v==='g'||!!MODELS[model].two, ask=v!=='p'?name:[name,'temperature_2m',...(two?[]:['temperature_850hPa'])].join();
   let h=null,err=null,off=HOUR,elev=0,shift=0;
   if(v==='p'&&p.h==null)try{p.h=high((await getJSON(`https://api.open-meteo.com/v1/elevation?latitude=${p.lat}&longitude=${p.lon}`,1,5000)).elevation[0])}catch(e){}
   const where=v==='p'&&p.h!=null?`latitude=${p.lat}&longitude=${p.lon}&elevation=nan`:geo(p);      // per la neve: temperature alla quota del modello
@@ -421,7 +423,7 @@ async function loadEnsemble(model,v,p){
   if(!h)throw err;
   const keys=Object.keys(h).filter(k=>k.startsWith(name)&&h[k].some(x=>x!=null)), all=keys.map(k=>h[k]);
   const full=i=>all.filter(m=>m[i]!=null).length>=all.length/2, time=h.time.map(parse);
-  if(v==='t'){                                             // un punto ogni 3 ore
+  if(v!=='p'){                                             // un punto ogni 3 ore
     const idx=time.map((_,i)=>i).filter(i=>i%3===0&&full(i));
     return {v,two,off,elev,t:idx.map(i=>time[i]),m:all.map(a=>idx.map(i=>a[i]))};
   }
@@ -766,7 +768,7 @@ function panels(){
   bindDays();
   $('daysNote').hidden=!has;
   $('refNote').textContent=!has&&S.wait?'Sto ancora calcolando la media di riferimento di questa località: appena è pronta le linee si colorano.':!has?'La media di riferimento non è disponibile in questo momento: le linee restano grigie e qui vedi la temperatura media prevista.'
-    :S.ref.two?`Riferimento: ${S.ref.name} a 2 metri, ora per ora, ±${HALF} giorni attorno alla data, dall'archivio ${S.ref.src} (Copernicus) per ${L.n}.${L===HOME?' Non è la media della tua stazione.':''} Gli scenari ICON a 850 hPa non sono disponibili su Open-Meteo.`
+    :S.ref.two?`Riferimento: ${S.ref.name} a 2 metri, ora per ora, ±${HALF} giorni attorno alla data, dall'archivio ${S.ref.src} (Copernicus) per ${L.n}.${L===HOME?' Non è la media della tua stazione.':''}${MODELS[M].two?' Gli scenari ICON a 850 hPa non sono disponibili su Open-Meteo.':M==='ifs'?'':' '+MODELS[M].short+' dà un valore ogni 6 ore: fra uno e l\'altro la linea è interpolata, quindi massime e minime possono essere smussate.'}`
     :S.ref.long?`Riferimento: ${S.ref.name} a 850 hPa ${L===HOME?'per Jalmicco':'della zona di Jalmicco, che a questa quota vale anche qui'}, letta dai grafici di Wetterzentrale (circa ±0,1°).${S.ref.est?' Dal '+fmt(S.ref.est,{day:'numeric',month:'long'})+' è una stima, in attesa dei valori nuovi.':''}`
     :`Riferimento: ${S.ref.name} a 850 hPa per ${L.n}, ±${HALF} giorni attorno alla data, da archivio di previsioni Open-Meteo. È una media breve e recente, quindi più calda e meno stabile di una trentennale.`;
   if(!S.two&&S.elev>=1300)$('refNote').textContent+=` Attenzione: qui il terreno è a circa ${Math.round(S.elev/50)*50} m e gli 850 hPa stanno intorno ai 1.500 m, quindi il valore può essere solo teorico.`;
@@ -786,8 +788,8 @@ function show(parts,v){
   $('chartBox').hidden=$('daysBox').hidden=false;$('errBox').hidden=true;$('main').classList.remove('load');
   panels();base();kindBar();relBar();setCur(keep);
 }
-let M='ifs',V='t',job=0;
-try{const c=JSON.parse(localStorage.getItem('spaghi850-scelta')||'{}');if(MODELS[c.m])M=c.m;if('tpc'.includes(c.v||'-'))V=c.v}catch(e){}
+let M='ifs',V='t',Q2=false,job=0;                 // Q2: temperatura a 2 metri invece che a 850 hPa
+try{const c=JSON.parse(localStorage.getItem('spaghi850-scelta')||'{}');if(MODELS[c.m])M=c.m;if('tpc'.includes(c.v||'-'))V=c.v;Q2=c.q===2}catch(e){}
 const store={}, runs={};                         // scelte già scaricate: valgono un'ora
 const fresh=c=>c&&Date.now()-c.ms<HOUR;
 // ultimi dati scaricati, tenuti sul telefono per 3 giorni: servono quando manca la rete
@@ -811,9 +813,10 @@ const when=c=>{                                  // "10:40", "ieri alle 21:15", 
   const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:TZ}).format(t);
   return day(c.ms)===day(Date.now())?'delle '+c.at:day(c.ms)===day(Date.now()-DAY)?'di ieri alle '+c.at:'del '+new Intl.DateTimeFormat('it-IT',{timeZone:TZ,day:'numeric',month:'long'}).format(c.ms)+' alle '+c.at;
 };
-const needs=(m,v)=>(v==='c'?['t','p']:[v]).map(x=>L.id+'|'+m+x);
+const needs=(m,v)=>(v==='c'?['t','p']:[v]).map(x=>x==='t'&&Q2&&!MODELS[m].two?'g':x).map(x=>L.id+'|'+m+x);
 function marks(){
-  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===M||b.dataset.v===V)));
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.q?(b.dataset.q==='2')===(Q2||!!MODELS[M].two):b.dataset.m===M||b.dataset.v===V)));
+  $('lev').hidden=V==='p';$('lev').firstChild.disabled=!!MODELS[M].two;      // ICON ha solo i 2 metri
   $('modelName').textContent=MODELS[M].name;$('iModel').dataset.i=M;$('iModel').setAttribute('aria-label','Informazioni su '+INFO[M].n);
   $('where').textContent='· '+L.n;document.title='Spaghi meteo · '+L.n;
 }
@@ -834,7 +837,7 @@ async function part(m,v,p){                        // scarica una variabile, con
   e.x=x;
   runs[m]=run;
   let ref=null,wait=false;
-  if(v==='t'){
+  if(v!=='p'){
     const days=[...new Set(e.t.map(t=>Math.floor(t/DAY)*DAY))];
     ref=e.two?ground(days,p):(near(p)&&tableRef(days))||covers(getRef('850',p),days);
     const id=p.id+(e.two?'2m':'850');
@@ -898,8 +901,8 @@ async function refresh(){
   }
 }
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
-  if(b.dataset.m)M=b.dataset.m;else V=b.dataset.v;
-  try{localStorage.setItem('spaghi850-scelta',JSON.stringify({m:M,v:V}))}catch(e){}
+  if(b.dataset.m)M=b.dataset.m;else if(b.dataset.q){if(MODELS[M].two)return;Q2=b.dataset.q==='2'}else V=b.dataset.v;
+  try{localStorage.setItem('spaghi850-scelta',JSON.stringify({m:M,v:V,q:Q2?2:8}))}catch(e){}
   refresh();
 });
 $('retry').onclick=refresh;
