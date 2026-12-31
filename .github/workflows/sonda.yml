@@ -1,0 +1,13 @@
+name: Sonda corse passate
+on:
+  push:
+    branches: [prova-regimi]
+    paths: ['.github/workflows/sonda.yml']
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          U=https://charts.ecmwf.int/opencharts-api/v1/products/extended-regime-probabilities/
+          for q in "?base_time=2026-12-30T00:00:00Z" "?base_time=2026-12-29T00:00:00Z" "?forecast_from=latest-1" "?base_time=2026-12-18T00:00:00Z"; do echo "Q $q"; curl -s -m 30 -A "spaghi-850 (github.com/manu-bit-cdm/spaghi-850)" -w " [%{http_code}]\n" "$U$q" | head -c 900; echo; sleep 2; done
