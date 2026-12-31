@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1320">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Regimi FVG">
+<title>Regimi FVG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Chivo+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1320;--panel:#131c2c;--line:#22304a;--txt:#e9eff8;--mut:#9fb1ca}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--txt);font:300 16px/1.5 Sora,sans-serif;padding:env(safe-area-inset-top) 0 calc(32px + env(safe-area-inset-bottom))}
+header,main,footer{max-width:900px;margin:auto;padding:14px 14px 0}
+header p,.mut{color:var(--mut);font-size:.82rem}
+.back{display:inline-flex;align-items:center;min-height:44px;color:#8cc4ff;text-decoration:none;font-size:.88rem;font-weight:400}
+h1{font-size:1.7rem;line-height:1.15;font-weight:600;margin:4px 0 8px;text-wrap:balance}
+h2{font-size:.95rem;font-weight:600;margin-bottom:10px}
+main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+button{font:400 .88rem Sora,sans-serif;color:var(--mut);background:transparent;border:0;border-radius:9px;min-height:44px;cursor:pointer}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:14px}
+.seg button{flex:1}.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:#2b3c5c;color:var(--txt);font-weight:600}
+:focus-visible{outline:2px solid #4aa3ff;outline-offset:2px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nav button{width:44px;border:1px solid var(--line);font-size:1.2rem;color:var(--txt)}.nav button:disabled{opacity:.35}
+.nav b{font-weight:600;text-align:center}
+.val{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0}
+.val div{font-size:.8125rem;line-height:1.25;color:var(--mut)}
+.val i{display:block;height:5px;border-radius:3px;margin-bottom:6px}
+.val b{display:block;font:400 1.15rem/1.3 'Chivo Mono',monospace;color:var(--txt)}
+svg{display:block;width:100%;touch-action:pan-y}#g{height:270px;cursor:pointer}#c{height:170px}
+svg text{font:400 13px Sora,sans-serif;fill:var(--mut)}
+.say{font-size:.92rem;margin-bottom:12px}.say b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{border:1px solid var(--line);border-radius:22px;padding:0 14px}
+.chips i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+dl{display:grid;gap:14px}@media(min-width:640px){dl{grid-template-columns:1fr 1fr}}
+dt{font-weight:600;font-size:.88rem}dd{font-size:.88rem;color:var(--mut);margin:2px 0 0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:.92rem}
+table{width:100%;border-collapse:collapse;font-size:13px}th{font-weight:300;color:var(--mut)}
+th,td{text-align:right;padding:5px 2px;border-top:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+a{color:#8cc4ff}.note{font-size:.84rem;color:var(--mut)}.note p+p{margin-top:8px}
+footer{text-align:center;color:var(--mut);font-size:.8rem}
+[hidden]{display:none!important}
+</style></head><body>
+<header><a class="back" href="./">‹ Spaghi meteo</a>
+<p id="run">Carico i regimi…</p><h1 id="h">Regimi euroatlantici e FVG</h1><p id="sub"></p></header>
+<main id="m" hidden>
+<section class="card">
+<div class="seg" role="group" aria-label="Periodo"><button id="b15">15 giorni</button><button id="b45">Tutti i 45</button></div>
+<div class="nav"><button id="prev" aria-label="Giorno prima">‹</button><b id="day" aria-live="polite"></b><button id="next" aria-label="Giorno dopo">›</button></div>
+<div class="val" id="val"></div>
+<svg id="g" tabindex="0" role="img" aria-label="Percentuale di scenari per ogni regime, giorno per giorno. I numeri sono nella tabella in fondo."></svg>
+<p class="mut" style="margin-top:8px">Barre: percentuale dei 101 scenari. Striscia sotto: regime della media degli scenari.<span id="far" hidden> Oltre la linea tratteggiata (15 giorni) è solo una tendenza.</span></p>
+</section>
+<section class="card"><h2 id="ch">La previsione regge?</h2><p class="say" id="say"></p>
+<svg id="c" role="img" aria-label="Lo stesso giorno visto dalle ultime corse del modello"></svg>
+<p class="mut" id="cn" style="margin-top:8px"></p></section>
+<section class="card"><h2>D’inverno in FVG, zona per zona</h2>
+<div class="chips" id="chips" role="group" aria-label="Regime"></div><dl id="z"></dl>
+<p class="mut" style="margin-top:14px">Indicazioni generali, non ancora statistiche. Conta dove si piazzano alte e basse pressioni: un minimo sul Mediterraneo può cambiare tutto.</p></section>
+<section class="card"><details><summary>Tabella con tutti i giorni</summary><table><thead><tr><th>Giorno</th><th>NAO+</th><th>Blocco</th><th>NAO−</th><th>Dors.</th><th>Ness.</th></tr></thead><tbody id="tb"></tbody></table></details></section>
+<section class="card note"><p>Percentuali lette in automatico dai colori del grafico ECMWF, con un margine di circa 1 punto. ECMWF indica che i valori sono mediati su sette giorni. Si aggiorna ogni sera, con un secondo tentativo al mattino.</p>
+<p>Fonte: © ECMWF, <a href="https://charts.ecmwf.int/products/extended-regime-probabilities">grafico originale</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, rielaborato.</p></section>
+</main>
+<footer>Sviluppato da Manuel Colitti</footer>
+<script>
+'use strict';
+const URL_DATI='https://raw.githubusercontent.com/Manu-bit-cdm/spaghi-850/dati-regimi/regimi.json';
+// stesso ordine dei dati: dal basso verso l'alto
+const R=[['NAO+','#3f7fe8','la NAO+'],['Blocco','#d63f2b','il blocco'],['NAO−','#36b56c','la NAO−'],['Dorsale atlantica','#9a6be0','la dorsale atlantica'],['Nessuno','#5d6c86','nessun regime']];
+const ZONE=['Alpi e Tarvisiano','Prealpi e alta pianura','Bassa pianura','Costa e Carso'];
+const FVG=[
+ ['Spesso asciutto e mite in quota. La neve si ferma più facilmente oltre confine.','Poche piogge e temperature miti.','Tempo fermo: nebbie, inversioni e gelate notturne.','Nubi basse o tempo calmo, bora poco frequente.'],
+ ['Freddo secco e gelo nelle valli, se l’aria arriva da est.','Per lo più asciutto, vento da nord-est allo sbocco delle valli.','Gelate. La neve è possibile solo se si aggiunge un minimo sul Mediterraneo.','Bora, anche forte quando entra aria fredda da est. Calma se l’alta pressione ci copre.'],
+ ['Più occasioni di neve, con le perturbazioni che passano a sud.','Piogge più frequenti, abbondanti quando lo scirocco sbatte sui monti.','Più pioggia e meno nebbia.','Scirocco e mareggiate, poi bora quando il minimo si allontana.'],
+ ['Vento in quota e neve soprattutto lungo il confine.','Spesso asciutto, con vento da nord e possibile favonio.','Aria limpida, sbalzi di temperatura e gelate.','Bora se si scava un minimo sull’Adriatico.'],
+];
+const $=i=>document.getElementById(i), dt=s=>new Date(s+'T12:00'), f=(s,o)=>dt(s).toLocaleDateString('it-IT',o);
+const gm=s=>f(s,{day:'numeric',month:'long'}), Dm=s=>{const t=gm(s);return (/^(8|11) /.test(t)?'l’':'il ')+t};
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});
+let D=[],C=[],n=15,s=0,reg=0;
+
+function segs(){                       // tratti con lo stesso regime della media, nei primi 15 giorni
+  const o=[];D.slice(0,15).forEach((d,i)=>{const l=o[o.length-1];l&&l.r===d[6]?l.b=i:o.push({r:d[6],a:i,b:i})});return o}
+const span=x=>{const a=D[x.a][0],b=D[x.b][0];if(x.a===x.b)return Dm(a);
+  const da=+a.slice(8),art=k=>k===8||k===11?'l’':k===1?'1° ':'';
+  const A=(da===8||da===11?'dall’':'dal ')+da+(a.slice(5,7)===b.slice(5,7)?'':' '+f(a,{month:'long'}));
+  return A+' '+(/^(8|11)$/.test(+b.slice(8))?'all’':'al ')+gm(b)};
+function title(){
+  const q=segs().filter(x=>x.r<4), now=q.find(x=>x.a===0), nx=q.find(x=>x.a>0), up=t=>t[0].toUpperCase()+t.slice(1);
+  $('h').textContent=now&&nx?`Ora ${R[now.r][0]}, poi ${R[nx.r][0].replace(/^[BD]/,c=>c.toLowerCase())} ${span(nx)}`:
+    now?`${R[now.r][0]} fino ${/^(8|11)$/.test(+D[now.b][0].slice(8))?'all’':'al '}${gm(D[now.b][0])}`:nx?`${R[nx.r][0]} ${span(nx)}`:'Nessun regime netto nei prossimi 15 giorni';
+  const x=nx||now;
+  if(x){let k=x.a;for(let i=x.a;i<=x.b;i++)if(D[i][x.r+1]>D[k][x.r+1])k=i;
+    $('sub').textContent=`${up(R[x.r][2])} arriva al ${D[k][x.r+1]}% degli scenari ${Dm(D[k][0])}.`}
+  else $('sub').textContent='Gli scenari sono divisi: la media non somiglia a nessuno dei quattro regimi.';
+}
+const top5=d=>{let k=0;for(let i=1;i<4;i++)if(d[i+1]>d[k+1])k=i;return k};
+function stack(d,x,w,B,T,o){let y=B,h='';R.forEach((r,k)=>{const q=(B-T)*d[k+1]/100;if(q){y-=q;h+=`<rect x="${x}" y="${y}" width="${w}" height="${Math.max(q-1,.8)}" fill="${r[1]}" opacity="${o}"/>`}});return h}
+const axis=(L,W,B,T)=>[0,50,100].map(v=>{const y=B-(B-T)*v/100;return `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="#22304a"/><text x="${L-6}" y="${y+5}" text-anchor="end">${v}</text>`}).join('');
+function draw(){
+  if(!D.length)return;
+  const d=D[s],L=34,T=8,B=206,W=$('g').clientWidth,N=Math.min(n,D.length),w=(W-L)/N,gap=N>20?1.5:3;
+  $('day').textContent=f(d[0],{weekday:'long',day:'numeric',month:'long'});
+  $('val').innerHTML=R.map((r,k)=>`<div><i style="background:${r[1]}"></i><b>${+d[k+1]}%</b>${r[0]}</div>`).join('');
+  let h=axis(L,W,B,T);
+  for(let i=0;i<N;i++){const x=L+i*w+gap/2,bw=w-gap,t=dt(D[i][0]);
+    h+=stack(D[i],x,bw,B,T,i===s?1:.85)+`<rect x="${x}" y="${B+8}" width="${bw}" height="9" rx="2" fill="${R[D[i][6]][1]}"/>`;
+    if(N<=15?i%2===0:t.getDay()===1)h+=`<text x="${x+bw/2}" y="${B+36}" text-anchor="middle">${t.getDate()}</text>`;
+    if((i===0&&t.getDate()<24)||t.getDate()===1)h+=`<text x="${Math.min(x,W-62)}" y="${B+56}">${f(D[i][0],{month:'long'})}</text>`}
+  h+=`<rect x="${L+s*w}" y="${T-3}" width="${w}" height="${B-T+23}" rx="4" fill="none" stroke="#fff" stroke-width="1.5"/>`;
+  if(N>15)h+=`<line x1="${L+15*w}" x2="${L+15*w}" y1="0" y2="${B+20}" stroke="#fff" stroke-dasharray="3 4"/>`;
+  $('g').innerHTML=h;$('far').hidden=N<=15;
+  $('prev').disabled=s===0;$('next').disabled=s===N-1;
+  $('b15').setAttribute('aria-pressed',n===15);$('b45').setAttribute('aria-pressed',n!==15);
+  runs(d);
+}
+function runs(d){                      // lo stesso giorno nelle corse precedenti, dalla più vecchia
+  const V=C.map(c=>[c.corsa,c.giorni.find(g=>g[0]===d[0])]).filter(x=>x[1]).reverse();
+  const L=34,T=8,B=130,W=$('c').clientWidth,w=(W-L)/Math.max(V.length,7),k=top5(d);
+  let h=axis(L,W,B,T);
+  V.forEach(([c,g],i)=>{const x=L+i*w+1.5;h+=stack(g,x,w-3,B,T,i===V.length-1?1:.85);if((V.length-1-i)%2===0)h+=`<text x="${x+w/2-1.5}" y="${B+20}" text-anchor="middle">${dt(c).getDate()}</text>`});
+  $('c').innerHTML=h;
+  $('ch').textContent='La previsione regge? '+f(d[0],{day:'numeric',month:'long'});
+  const p=V.map(x=>x[1][k+1]), last=p[p.length-1], up=R[k][2][0].toUpperCase()+R[k][2].slice(1);
+  if(p.length<2)$('say').textContent='Per questo giorno c’è una corsa sola: il confronto parte dalla prossima.';
+  else{const a=p.slice(-4),lo=Math.min(...a),hi=Math.max(...a),df=last-a[0];
+    const w=hi-lo<=10?'è stabile nelle ultime corse':df>=10?'sta salendo':df<=-10?'sta scendendo':'oscilla da una corsa all’altra';
+    $('say').innerHTML=`<b>${up} ${w}</b>: ${last}% ora, ${p[p.length-2]}% nella corsa prima, ${p[0]}% in quella del ${gm(V[0][0])}.`}
+  $('cn').textContent='Ogni barra è una corsa del modello: sotto c’è il giorno in cui è partita, a destra la più recente.';
+}
+function zone(){
+  $('chips').innerHTML=R.slice(0,4).map((r,k)=>`<button data-k="${k}" aria-pressed="${k===reg}"><i style="background:${r[1]}"></i>${r[0]}</button>`).join('');
+  $('z').innerHTML=ZONE.map((z,i)=>`<div><dt>${z}</dt><dd>${FVG[reg][i]}</dd></div>`).join('')}
+$('chips').onclick=e=>{const b=e.target.closest('[data-k]');if(b){reg=+b.dataset.k;zone();$('chips').children[reg].focus()}};
+const go=i=>{s=Math.max(0,Math.min(Math.min(n,D.length)-1,i));const k=top5(D[s]);if(k!==reg){reg=k;zone()}draw()};
+const at=e=>{const b=$('g').getBoundingClientRect(),i=Math.floor((e.clientX-b.left-34)/((b.width-34)/Math.min(n,D.length)));if(i!==s)go(i)};
+$('g').onpointerdown=at;$('g').onpointermove=e=>{if(e.buttons||e.pointerType==='mouse')at(e)};
+$('g').onkeydown=e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k){e.preventDefault();go(s+k)}};
+$('prev').onclick=()=>go(s-1);$('next').onclick=()=>go(s+1);
+$('b15').onclick=()=>{n=15;go(s)};$('b45').onclick=()=>{n=99;go(s)};
+
+function show(j,off){
+  const day=D[s]&&D[s][0], t=today();
+  C=j.corse;D=C[0].giorni.filter(d=>d[0]>=t);
+  if(!D.length)throw Error('vecchi');
+  const old=Math.round((dt(t)-dt(C[0].corsa))/864e5);
+  $('run').textContent=`Corsa ECMWF del ${f(C[0].corsa,{day:'numeric',month:'long',year:'numeric'})}`+(off?' · senza rete, ultimi dati salvati':old>2?` · dati fermi da ${old} giorni`:'');
+  $('m').hidden=false;title();
+  $('tb').innerHTML=D.map(d=>`<tr><td>${f(d[0],{day:'numeric',month:'short'})}</td>${d.slice(1,6).map(v=>`<td>${+v}</td>`).join('')}</tr>`).join('');
+  s=Math.max(0,D.findIndex(d=>d[0]===day));reg=top5(D[s]);zone();go(s);
+}
+async function load(){
+  try{
+    const r=await fetch(URL_DATI,{cache:'no-cache'});if(!r.ok)throw Error(r.status);
+    const j=await r.json();show(j);try{localStorage.setItem('regimi-dati',JSON.stringify(j))}catch(e){}
+  }catch(e){
+    if(D.length)return;
+    try{show(JSON.parse(localStorage.getItem('regimi-dati')),true)}
+    catch(x){$('run').textContent='I dati non si caricano. Riprova fra poco.'}
+  }
+}
+load();let seen=Date.now();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-seen>36e5){seen=Date.now();load()}});
+new ResizeObserver(draw).observe($('g'));
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>

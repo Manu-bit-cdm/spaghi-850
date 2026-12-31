@@ -119,6 +119,14 @@ main.load .card:not(.inca){opacity:.4}
 .read{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:.8rem;color:var(--mut);min-height:2.9em;margin-bottom:8px}
 .read b{font-family:'Chivo Mono',monospace;font-weight:600;color:var(--txt)}
 .read .when{flex-basis:100%;color:var(--txt);font-weight:400}
+/* regimi euroatlantici, sugli stessi giorni del grafico */
+.regi{display:block;margin:0 6px 8px 34px;color:inherit;text-decoration:none}
+.regi .top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:32px;font-size:.74rem;color:var(--mut)}
+.regi .top b{color:var(--txt);font-weight:600}.regi .top u{color:var(--rain);text-decoration:none;white-space:nowrap}
+.regi .strip{position:relative;height:18px;border-radius:5px;overflow:hidden;background:#1b2740}
+.regi .strip s{position:absolute;top:0;bottom:0;text-decoration:none;font-size:.66rem;line-height:18px;font-weight:600;text-align:center;color:#fff;overflow:hidden;white-space:nowrap;border-right:1px solid var(--panel)}
+.regi .strip em{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0c1320}
+.regi:focus-visible{outline:2px solid var(--rain);outline-offset:2px}
 .plot{position:relative;height:340px;touch-action:pan-y}
 .plot.tall{height:450px}
 @media(min-width:760px){.plot{height:440px}.plot.tall{height:540px}}
@@ -200,6 +208,7 @@ footer a{color:var(--rain)}
   <section class="card" id="chartBox" hidden>
     <h2 id="chartH"></h2>
     <div class="read" id="read" aria-live="polite"></div>
+    <a class="regi" id="regi" href="regimi.html" hidden></a>
     <div class="plot" id="plot"><canvas id="cv" role="img" aria-label="Grafico degli scenari per i prossimi giorni"></canvas></div>
     <div class="kind" id="kind" hidden></div>
     <div class="rel" id="rel"></div>
@@ -748,6 +757,25 @@ function relBar(){
     (S.solo&&S.v==='t'?'':S.solo?'Per la pioggia non si può calcolare: servirebbero gli scenari uno per uno. ':S.v!=='t'?'Pioggia: verde se quasi tutti danno, o quasi nessuno dà, almeno 1 mm nel giorno; rosso se sono divisi a metà. ':'')+
     'Scenari d\'accordo possono comunque sbagliare tutti insieme.';
 }
+/* ---- regimi euroatlantici: la media degli scenari ECMWF, giorno per giorno (dettagli in regimi.html) ---- */
+const REG=[['NAO+','#2f6fd8'],['Blocco','#c93a27'],['NAO−','#23834a'],['Dorsale','#8557cf'],['—','#46546d']];
+let regD=null;
+function regBar(){
+  if(!S||!regD)return;
+  const x=t=>Math.min(100,Math.max(0,(t-G.t0)/(G.t1-G.t0)*100)), o=[];
+  regD.forEach(d=>{const t=Date.parse(d[0]),l=o[o.length-1];l&&l.k===d[6]&&l.b===t?l.b=t+DAY:o.push({k:d[6],a:t,b:t+DAY})});
+  const h=o.map(q=>{const a=x(q.a),w=x(q.b)-a;return w<=0?'':`<s style="left:${a.toFixed(2)}%;width:${w.toFixed(2)}%;background:${REG[q.k][1]}">${w>=REG[q.k][0].length*2.2+2?REG[q.k][0]:''}</s>`}).join('');
+  $('regi').hidden=!h;
+  $('regi').innerHTML='<span class="top"><b>Regime atlantico (ECMWF)</b><u>Regimi FVG ›</u></span><div class="strip">'+h+'<em></em></div>';
+}
+async function regimi(){
+  if(regD)return;
+  try{
+    const r=await fetch('https://raw.githubusercontent.com/Manu-bit-cdm/spaghi-850/dati-regimi/regimi.json');if(!r.ok)return;
+    const c=(await r.json()).corse[0];if(Date.now()-Date.parse(c.corsa)>5*DAY)return;      // troppo vecchia: meglio niente
+    regD=c.giorni;regBar();if(S)paint();
+  }catch(e){}
+}
 function kindBar(){                            // una colonna ogni 6 ore: quanti scenari danno neve, mista, pioggia o niente
   const B=S.v==='t'?null:S.b, ok=!!(B&&B.k);$('kind').hidden=$('kindNote').hidden=!ok;if(!ok)return;
   const x=t=>Math.min(100,Math.max(0,(t-G.t0)/(G.t1-G.t0)*100));
@@ -836,7 +864,7 @@ function show(parts,v){
   $('aiLeg').hidden=$('aiNote').hidden=!S.ai&&!(S.b&&S.b.ai);
   $('plot').classList.toggle('tall',v==='c');
   $('chartBox').hidden=$('daysBox').hidden=false;$('errBox').hidden=true;$('main').classList.remove('load');
-  panels();base();kindBar();relBar();setCur(keep);
+  panels();base();regBar();kindBar();relBar();setCur(keep);
 }
 let M='ifs',V='t',Q2=false,job=0;                 // Q2: temperatura a 2 metri invece che a 850 hPa
 try{const c=JSON.parse(localStorage.getItem('spaghi850-scelta')||'{}');if(MODELS[c.m])M=c.m;if('tpc'.includes(c.v||'-'))V=c.v;Q2=c.q===2}catch(e){}
@@ -1177,10 +1205,10 @@ recent.forEach(async(p,i)=>{
   }catch(e){}
 });
 const due=()=>{if(!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
-document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden){nowcast();rapid()}});addEventListener('online',()=>{fails=0;due();nowcast();rapid()});setInterval(()=>{due();if(!document.hidden){nowcast();rapid()}},5*60000);
+document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden){nowcast();rapid()}});addEventListener('online',()=>{fails=0;due();nowcast();rapid();regimi()});setInterval(()=>{due();if(!document.hidden){nowcast();rapid()}},5*60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
 if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});
-refresh();nowcast();rapid();
+refresh();nowcast();rapid();regimi();
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
