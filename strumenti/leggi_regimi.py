@@ -1,12 +1,13 @@
-"""Scarica il grafico ECMWF dei regimi euroatlantici e ne ricava le percentuali.
+"""Scarica i grafici ECMWF dei regimi euroatlantici e ne ricava le percentuali.
 
-Uso:  leggi_regimi.py regimi.json            scarica l'ultima corsa
+Uso:  leggi_regimi.py regimi.json            ultima corsa, più quelle che mancano fra le 13 prima
       leggi_regimi.py regimi.json file.png AAAA-MM-GG   legge un file locale (prova)
 
+Gira ogni giorno con .github/workflows/regimi.yml; i dati vanno nel ramo dati-regimi.
 Fonte: (c) ECMWF, licenza CC BY 4.0. Se il sito risponde con un controllo
 anti-bot lo script si ferma: non va aggirato.
 """
-import colorsys, io, json, os, re, sys, urllib.request
+import colorsys, io, json, os, re, sys, time, urllib.request
 from collections import Counter
 from datetime import date, timedelta
 from PIL import Image
@@ -68,6 +69,9 @@ def leggi(im, base):
         n = 1000
         col = [riga(y0 + (y100 - y0) * (k + .5) / n) for k in range(n)]
         col[:8] = [col[8]] * 8     # alla base si sovrappongono linea dello zero e riga tratteggiata
+        for k in range(1, n):      # il viola sta sopra il rosso e il verde: più in basso è solo una sfumatura blu-rosso
+            if col[k] == 'atr' and any(q in ('block', 'naom') for q in col[k:]):
+                col[k] = col[k - 1]
         c = Counter(col)
         if c[None] > n * .06:
             sys.exit(f'Barra {i} illeggibile ({c}): la grafica ECMWF è cambiata?')
@@ -81,30 +85,65 @@ def leggi(im, base):
     return out
 
 
+def giorno_corsa(im, stima):
+    """La data esatta: le domeniche sull'asse sono in rosso, quindi si ricava il giorno della settimana."""
+    x0, x1, y100, ym10 = cornice(im)
+    passo = (x1 - x0) / GIORNI
+    c = Counter()
+    for y in range(round(ym10 + 8), round(ym10 + (ym10 - y100) * .045)):
+        for x in range(round(x0 - passo), min(im.size[0], round(x1 + passo))):
+            if colore(im.getpixel((x, y))) == 'block':
+                c[round((x - x0) / passo / 2) * 2] += 1      # un'etichetta ogni 2 giorni
+    voti = Counter()
+    for o, k in c.items():
+        voti[(6 - o) % 7] += k              # lunedì = 0, domenica = 6
+    if not voti:
+        sys.exit('Domeniche non trovate sull\'asse: la grafica ECMWF è cambiata?')
+    g = voti.most_common(1)[0][0]
+    return min((stima + timedelta(d) for d in range(-3, 4) if (stima + timedelta(d)).weekday() == g),
+               key=lambda d: abs((d - stima).days))
+
+
+def prendi(quale):
+    tipo, corpo = scarica(API + '?forecast_from=' + quale)
+    try:
+        url = json.loads(corpo)['data']['link']['href']
+    except (ValueError, KeyError):
+        raise RuntimeError(f'ECMWF non ha risposto con i dati ({tipo}): possibile controllo anti-bot')
+    tipo, corpo = scarica(url)
+    if not tipo.startswith('image/'):
+        raise RuntimeError(f'Al posto del grafico è arrivato {tipo}: possibile controllo anti-bot')
+    return url, Image.open(io.BytesIO(corpo)).convert('RGB')
+
+
 def main():
     dest = sys.argv[1]
+    corse = {c['corsa']: c['giorni'] for c in json.load(open(dest))['corse']} if os.path.exists(dest) else {}
     if len(sys.argv) > 2:
-        im = Image.open(sys.argv[2]); base = date.fromisoformat(sys.argv[3])
+        im = Image.open(sys.argv[2]).convert('RGB')
+        base = giorno_corsa(im, date.fromisoformat(sys.argv[3]))
+        corse[base.isoformat()] = leggi(im, base)
+        print('Corsa', base)
     else:
-        tipo, corpo = scarica(API)
-        try:
-            meta = json.loads(corpo)
-        except ValueError:
-            sys.exit(f'ECMWF non ha risposto con i dati ({tipo}): possibile controllo anti-bot. Mi fermo.')
-        print(json.dumps(meta)[:3000])
-        url = meta['data']['link']['href']
-        tipo, corpo = scarica(url)
-        if not tipo.startswith('image/'):
-            sys.exit(f'Al posto del grafico è arrivato {tipo}: possibile controllo anti-bot. Mi fermo.')
-        im = Image.open(io.BytesIO(corpo))
-        s = re.search(r'/(\d{4})(\d\d)(\d\d)\d{6}-', url)
-        base = date(*map(int, s.groups()))     # giorno di creazione = giorno della corsa
-    giorni = leggi(im.convert('RGB'), base)
-    vecchie = json.load(open(dest))['corse'] if os.path.exists(dest) else []
-    corse = [{'corsa': base.isoformat(), 'giorni': giorni}] + [c for c in vecchie if c['corsa'] != base.isoformat()]
-    json.dump({'fonte': 'ECMWF, CC BY 4.0', 'ordine': NOMI, 'corse': corse[:14]},
+        url, im = prendi('latest')
+        ultima = giorno_corsa(im, date(*map(int, re.search(r'/(\d{4})(\d\d)(\d\d)\d{6}-', url).groups())))
+        corse[ultima.isoformat()] = leggi(im, ultima)
+        print('Ultima corsa', ultima)
+        for k in range(1, 14):
+            stima = ultima - timedelta(k)
+            if stima.isoformat() in corse:
+                continue
+            time.sleep(2)
+            try:                                # una corsa vecchia che manca non deve bloccare quella nuova
+                _, im = prendi(f'latest_{k}')
+                d = giorno_corsa(im, stima)
+                corse[d.isoformat()] = leggi(im, d)
+                print('Corsa passata', k, d, '' if d == stima else f'(attesa {stima})')
+            except (Exception, SystemExit) as e:
+                print('Corsa passata', k, 'saltata:', e)
+    json.dump({'fonte': 'ECMWF, CC BY 4.0', 'ordine': NOMI,
+               'corse': [{'corsa': c, 'giorni': corse[c]} for c in sorted(corse, reverse=True)[:14]]},
               open(dest, 'w'), separators=(',', ':'))
-    print('Corsa', base, 'letta:', len(giorni), 'giorni')
 
 
 if __name__ == '__main__':

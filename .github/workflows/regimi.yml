@@ -1,21 +1,31 @@
-name: Prova regimi ECMWF
+name: Regimi ECMWF
 on:
+  schedule:            # UTC: il grafico nuovo esce verso le 20; secondo tentativo al mattino
+    - cron: '20 21 * * *'
+    - cron: '40 5 * * *'
+  workflow_dispatch:
   push:
-    branches: [prova-regimi]
+    branches: [main, prova-regimi]
     paths: ['strumenti/leggi_regimi.py', '.github/workflows/regimi.yml']
 permissions:
   contents: write
+concurrency: regimi
 jobs:
   leggi:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: pip install --quiet pillow
-      - run: python strumenti/leggi_regimi.py regimi.json
-      - name: Salva i dati nel ramo di prova
+      - name: Prende i dati già salvati (ramo dati-regimi)
+        run: |
+          if git fetch --depth 1 origin dati-regimi; then git worktree add -B dati-regimi dati FETCH_HEAD
+          else git worktree add --orphan -b dati-regimi dati; fi
+      - run: python strumenti/leggi_regimi.py dati/regimi.json
+      - name: Salva
+        working-directory: dati
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add regimi.json
-          git diff --cached --quiet || (git commit -m "Regimi: dati aggiornati" && git push)
+          git diff --cached --quiet || (git commit -m "Regimi: dati aggiornati" && git push origin dati-regimi)
