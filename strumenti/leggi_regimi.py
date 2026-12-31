@@ -67,9 +67,8 @@ def leggi(im, base):
             return Counter(colore(im.getpixel((x, round(y)))) for x in xs).most_common(1)[0][0]
         n = 1000
         col = [riga(y0 + (y100 - y0) * (k + .5) / n) for k in range(n)]
+        col[:8] = [col[8]] * 8     # alla base si sovrappongono linea dello zero e riga tratteggiata
         c = Counter(col)
-        primo = next((k for k in range(n) if col[k]), 0)   # la linea dello zero copre la base
-        c[col[primo]] += primo if primo < n * .02 else 0
         if c[None] > n * .06:
             sys.exit(f'Barra {i} illeggibile ({c}): la grafica ECMWF è cambiata?')
         v = [round(c[k] / n * 100) for k in NOMI[:4]]
