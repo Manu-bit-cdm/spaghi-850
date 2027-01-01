@@ -65,6 +65,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <p><b>Previsione.</b> Per ogni giorno di pioggia vale quello che ogni modello diceva il giorno prima, con la corsa delle 00 UTC. È uguale per tutti e nessuno può correggersi a pioggia iniziata. Se piove più giorni di fila, si sommano.</p>
 <p><b>Peggioramento.</b> I giorni consecutivi in cui almeno una stazione su dieci ha fatto 5 mm o più. Due perturbazioni vicine restano separate se in mezzo ci sono almeno 10 ore asciutte. Il taglio cade a mezzanotte, perché i dati ARPA sono giornalieri. Finché non è finito, il conto è provvisorio e non entra in classifica.</p>
 <p><b>Errore.</b> È la distanza tra pioggia prevista e caduta, in percentuale di quella caduta: in più o in meno pesa allo stesso modo. Contano solo le stazioni con almeno 5 mm. Per una zona è la media delle sue stazioni.</p>
+<p><b>Sottostima e sovrastima.</b> Sottostima: in media il modello ha previsto meno pioggia di quella caduta. Sovrastima: ne ha prevista di più. Equilibrato: gli errori in più e in meno si compensano, con uno scarto sotto il 5%.</p>
 <p><b>Classifica.</b> È la media di tutti i peggioramenti dal 31 dicembre 2026 in poi. Ognuno pesa uguale e a Capodanno non si azzera.</p>
 <p><b>Stazioni ARPA.</b> La pioggia arriva da sola ogni giorno, verso le 12:30. Il giorno ARPA va dalle 00 alle 24 UTC, cioè dall’una all’una in inverno: con una Davis, che conta da mezzanotte, può esserci una piccola differenza.</p>
 <p><b>Stazioni Davis.</b> I mm che scrivi restano su questo telefono. Se non apri la pagina per un po’, il telefono può cancellarli: conviene tenerne una copia.</p>
@@ -128,7 +129,7 @@ function conti(ids,evs){                    // errore medio: prima tra le stazio
 }
 /* ---- disegno ---- */
 const righe=(r,n,num)=>{const mx=Math.max(50,...r.map(x=>x.err));return r.map((x,i)=>`<li class="${i?'':'first'}"><div class="r"><span>${num?i+1+'. ':''}${M[x.m]} <small>${
-  Math.abs(x.bias)<5?'equilibrato':x.bias<0?'ne dà poca':'ne dà troppa'}${x.n<n?` · ${x.n} ${x.n===1?'prova':'prove'}`:''}</small></span><span class="n">${Math.round(x.err)}%</span></div><div class="bar"><i style="width:${x.err/mx*100}%"></i></div></li>`).join('')};
+  Math.abs(x.bias)<5?'equilibrato':x.bias<0?'↓ sottostima':'↑ sovrastima'}${x.n<n?` · ${x.n} ${x.n===1?'prova':'prove'}`:''}</small></span><span class="n"><small>errore</small> ${Math.round(x.err)}%</span></div><div class="bar"><i style="width:${x.err/mx*100}%"></i></div></li>`).join('')};
 const titolo=ev=>ev.length===1?giorno(ev[0],1):ev[0].slice(0,7)===ev.at(-1).slice(0,7)?`${+ev[0].slice(8)}–${giorno(ev.at(-1),1)}`:`${giorno(ev[0])} – ${giorno(ev.at(-1),1)}`;
 const inCorso=ev=>ev.at(-1)===D.ultimo&&!nuova(dopo(D.ultimo));
 
