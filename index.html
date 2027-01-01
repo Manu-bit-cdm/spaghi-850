@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Spaghi">
 <link rel="apple-touch-icon" href="icona-spaghi.png"><link rel="icon" href="icona-spaghi.png">
-<title>Spaghi e verifiche · Jalmicco</title>
+<title>Spaghi e verifiche</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Chivo+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -77,6 +77,7 @@ h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
 .ruc th+th,.ruc td+td{text-align:right}
 .ruc p.note{font-size:.76rem;color:var(--mut)}
 .pick{display:grid;gap:8px}
+.start .pick,main:not(.start) #hello{display:none}
 @media(min-width:620px){.pick{grid-template-columns:1fr 1fr;max-width:760px}.run{grid-column:1/-1}}
 .run{font-size:.8rem;line-height:1.5;color:var(--mut);padding:2px 4px 0}
 .run b{color:var(--txt);font-weight:600}
@@ -182,10 +183,10 @@ footer a{color:var(--rain)}
 </head>
 <body>
 <header>
-  <h1>Spaghi e verifiche <span id="where">Jalmicco</span></h1>
-  <div class="status"><div class="dot wait" id="dot"></div><span id="updated">carico…</span></div>
+  <h1>Spaghi e verifiche <span id="where">Previsioni a 15 giorni</span></h1>
+  <div class="status"><div class="dot wait" id="dot" hidden></div><span id="updated"></span></div>
 </header>
-<main id="main">
+<main id="main" class="start">
   <section class="place" id="place" aria-label="Località">
     <form class="find" id="find" role="search">
       <input id="q" type="search" placeholder="Cerca una località" aria-label="Cerca una località" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="60">
@@ -195,6 +196,10 @@ footer a{color:var(--rain)}
     <div class="hits" id="hits" hidden></div>
     <div class="chips" id="chips"></div>
     <p class="tip" id="tip" role="status" hidden></p>
+  </section>
+  <section class="card" id="hello">
+    <h2>Scegli una località</h2>
+    <p class="msg">Cerca un paese qui sopra, oppure tocca il mirino per usare la tua posizione. Vedrai la pioggia ora per ora fino a domani e gli scenari dei modelli per i prossimi 15 giorni.</p>
   </section>
   <section class="card ruc" id="ruc" hidden></section>
   <nav class="pick" aria-label="Cosa mostrare">
@@ -233,7 +238,7 @@ footer a{color:var(--rain)}
   <header><h2 id="sheetH"></h2><button type="button" class="x" id="sheetX" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div class="chips" id="sheetT"></div><div class="bd" id="sheetB" tabindex="-1"></div>
 </dialog>
-<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · fino a domani: ICON-D2-RUC del <a href="https://www.dwd.de/">DWD</a> · modello <span id="modelName"></span></footer>
+<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · fino a domani: ICON-D2-RUC del <a href="https://www.dwd.de/">DWD</a><span id="modelBy" hidden> · modello <span id="modelName"></span></span></footer>
 
 <script>
 'use strict';
@@ -347,7 +352,7 @@ const HOME=spot('Jalmicco','Palmanova, Friuli-Venezia Giulia',45.91,13.36,{h:29}
 const km=(a,b)=>{const k=Math.PI/180,x=(a.lon-b.lon)*k*Math.cos((a.lat+b.lat)/2*k),y=(a.lat-b.lat)*k;return Math.hypot(x,y)*6371};
 const near=p=>km(p,HOME)<=50;                    // a 850 hPa entro 50 km vale la media letta per Jalmicco
 const valid=p=>p&&typeof p.n==='string'&&p.n.trim()&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
-let L=HOME, recent=[];
+let L=null, recent=[];                           // nessuna località finché non la scegli (o arriva dal link)
 try{recent=JSON.parse(localStorage.getItem('spaghi850-luoghi')||'[]').filter(valid).slice(0,5).map(p=>spot(p.n,p.s||'',p.lat,p.lon,{h:high(p.h)}))}catch(e){}
 {const u=new URLSearchParams(location.search), p={n:(u.get('loc')||'').slice(0,60),lat:parseFloat(u.get('lat')),lon:parseFloat(u.get('lon'))};
   if(valid(p)){const x=spot(p.n,'',p.lat,p.lon,{h:high(u.get('h'))});L=x.id===HOME.id?HOME:x}}
@@ -892,7 +897,7 @@ const needs=(m,v)=>(v==='c'?['t','p']:[v]).map(x=>x==='t'&&Q2&&!MODELS[m].two?'g
 function marks(){
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.q?(b.dataset.q==='2')===(Q2||!!MODELS[M].two):b.dataset.m===M||b.dataset.v===V)));
   $('lev').hidden=V==='p';$('lev').firstChild.disabled=!!MODELS[M].two;      // ICON ha solo i 2 metri
-  $('modelName').textContent=MODELS[M].name;$('iModel').dataset.i=M;$('iModel').setAttribute('aria-label','Informazioni su '+INFO[M].n);
+  $('modelName').textContent=MODELS[M].name;$('modelBy').hidden=false;$('iModel').dataset.i=M;$('iModel').setAttribute('aria-label','Informazioni su '+INFO[M].n);
   $('where').textContent=L.n;document.title='Spaghi e verifiche · '+L.n;
 }
 function runLine(m){
@@ -933,7 +938,8 @@ async function part(m,v,p){                        // scarica una variabile, con
 }
 let fails=0,again=0,seen='';
 async function refresh(){
-  clearTimeout(again);
+  clearTimeout(again);if(!L)return;
+  $('main').classList.remove('start');$('dot').hidden=false;
   const me=++job, m=M, v=V, p=L, keys=needs(m,v), tag=keys.join(), done=()=>keys.map(k=>store[k]);
   marks();
   if(!done().every(Boolean)){await recall(keys,m);if(me!==job)return}
@@ -1004,6 +1010,7 @@ async function rucGet(p,init,past){
   return {init,t:cut(T),v:j.map(x=>cut(x.hourly.precipitation)),c:cut(j[0].hourly.temperature_2m)};
 }
 async function rapid(){
+  if(!L)return;
   const p=L, me=++rucJob, key='ruc|'+p.id, mine=()=>me===rucJob;
   if(!inRuc(p)){$('ruc').hidden=true;return}
   if(!ruc||ruc.id!==p.id){
@@ -1095,20 +1102,20 @@ $('sheet').addEventListener('close',()=>{document.documentElement.style.overflow
 function tip(t){$('tip').hidden=!t;$('tip').textContent=t||''}
 function chips(){
   const box=$('chips');box.textContent='';
-  for(const p of [HOME,...recent]){
-    const b=document.createElement('button');b.type='button';b.textContent=p.n;b.setAttribute('aria-pressed',String(p.id===L.id));
+  for(const p of recent){
+    const b=document.createElement('button');b.type='button';b.textContent=p.n;b.setAttribute('aria-pressed',String(p.id===L?.id));
     b.onclick=()=>go(p,true);box.append(b);
   }
-  $('gps').setAttribute('aria-pressed',String(!!L.gps));$('share').hidden=!!L.gps;
+  box.hidden=!recent.length;$('gps').setAttribute('aria-pressed',String(!!L?.gps));$('share').hidden=!L||!!L.gps;
 }
 function go(p,stay){
   tip('');shut();$('q').value='';$('q').blur();
   if(p.id===HOME.id&&!p.gps)p=HOME;
-  if(p!==HOME&&!p.gps&&!stay){recent=[p,...recent.filter(x=>x.id!==p.id)].slice(0,5);
+  if(!p.gps&&!stay){recent=[p,...recent.filter(x=>x.id!==p.id)].slice(0,5);
     try{localStorage.setItem('spaghi850-luoghi',JSON.stringify(recent.map(({n,s,lat,lon,h})=>({n,s,lat,lon,h}))))}catch(e){}}
-  const same=p.id===L.id;L=p;fails=0;
+  const same=p.id===L?.id;L=p;fails=0;
   // la posizione del telefono non finisce mai nell'indirizzo della pagina
-  history.replaceState(null,'',p===HOME||p.gps?location.pathname:link(p));
+  history.replaceState(null,'',p.gps?location.pathname:link(p));
   chips();if(!stay)$('chips').scrollLeft=0;if(same)marks();refresh();rapid();
 }
 const link=p=>location.pathname+'?'+new URLSearchParams({loc:p.n,lat:p.lat,lon:p.lon,...(p.h==null?{}:{h:p.h})});
@@ -1150,7 +1157,7 @@ $('gps').onclick=()=>{
     e=>tip(e.code===1?'Posizione non consentita: puoi attivarla nelle impostazioni del telefono, oppure cerca il comune.':'Posizione non trovata. Riprova o cerca il comune.'),{timeout:15000,maximumAge:600000});
 };
 $('share').onclick=async()=>{
-  const url=location.origin+(L===HOME?location.pathname:link(L));
+  const url=location.origin+link(L);
   try{if(navigator.share)return await navigator.share({title:'Spaghi e verifiche · '+L.n,url});await navigator.clipboard.writeText(url);tip('Link copiato.')}
   catch(e){if(e.name!=='AbortError')tip(url)}
 };
@@ -1165,7 +1172,7 @@ recent.forEach(async(p,i)=>{
     localStorage.setItem('spaghi850-luoghi',JSON.stringify(recent.map(({n,s,lat,lon,h})=>({n,s,lat,lon,h}))));
   }catch(e){}
 });
-const due=()=>{if(!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
+const due=()=>{if(L&&!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
 document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden)rapid()});addEventListener('online',()=>{fails=0;due();rapid();regimi()});setInterval(()=>{due();if(!document.hidden)rapid()},5*60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
 if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});

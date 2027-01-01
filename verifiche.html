@@ -50,7 +50,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 [hidden]{display:none!important}
 </style></head><body>
-<header><a class="back" href="./">‹ Spaghi e verifiche</a>
+<header><a class="back" href="./" onclick="if(history.length>1&&document.referrer.startsWith(new URL('./',location.href).href)){history.back();return false}">‹ Spaghi e verifiche</a>
 <h1>Chi ci prende?</h1><p>La pioggia caduta a ogni peggioramento, contro quella prevista il giorno prima.</p></header>
 <main>
 <p class="card" id="msg" role="status">Carico le verifiche…</p>
@@ -65,6 +65,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <p><b>Previsione.</b> Per ogni giorno di pioggia vale quello che ogni modello diceva il giorno prima, con la corsa delle 00 UTC. È uguale per tutti e nessuno può correggersi a pioggia iniziata. Se piove più giorni di fila, si sommano.</p>
 <p><b>Peggioramento.</b> I giorni consecutivi in cui almeno una stazione su dieci ha fatto 5 mm o più. Si ferma dopo un giorno più asciutto.</p>
 <p><b>Errore.</b> È la distanza tra pioggia prevista e caduta, in percentuale di quella caduta: in più o in meno pesa allo stesso modo. Contano solo le stazioni con almeno 5 mm. Per una zona è la media delle sue stazioni.</p>
+<p><b>Classifica.</b> È la media di tutti i peggioramenti dal 31 dicembre 2026 in poi. Ognuno pesa uguale e a Capodanno non si azzera.</p>
 <p><b>Stazioni ARPA.</b> La pioggia arriva da sola ogni giorno, verso le 12:30. Il giorno ARPA va dalle 00 alle 24 UTC, cioè dall’una all’una in inverno: con una Davis, che conta da mezzanotte, può esserci una piccola differenza.</p>
 <p><b>Stazioni Davis.</b> I mm che scrivi restano su questo telefono. Se non apri la pagina per un po’, il telefono può cancellarli: conviene tenerne una copia.</p>
 <p><button class="btn ghost" id="copy">Copia i miei dati</button></p>
@@ -88,7 +89,7 @@ const dopo=(g,n=1)=>new Date(Date.parse(g+'T00:00Z')+n*864e5).toISOString().slic
 const leggi=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch(e){return v}};
 const scrivi=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 // mie: {id:{n,lat,lon,q,mm:{giorno:mm},prev:{giorno:{modello:mm}}}}
-let D=null, E=[], mie=leggi('ver-mie',{}), sel=leggi('ver-sel',CASA);
+let D=null, E=[], mie=leggi('ver-mie',{}), sel='fvg';
 
 /* ---- dati ---- */
 function eventi(){
@@ -131,18 +132,18 @@ const titolo=ev=>ev.length===1?giorno(ev[0],1):ev[0].slice(0,7)===ev.at(-1).slic
 const inCorso=ev=>ev.at(-1)===D.ultimo;
 
 function disegna(){
-  if(sel!=='fvg'&&!Z[sel]&&!mie[sel]&&!D.stazioni[sel])sel=CASA;
+  if(sel!=='fvg'&&!Z[sel]&&!mie[sel]&&!D.stazioni[sel])sel='fvg';
   const ids=gruppo(sel), zona=sel==='fvg'||!!Z[sel], chi=sel==='fvg'?'tutto il FVG':Z[sel]?.toLowerCase();
   $('wins').innerHTML=Object.keys(Z).map(z=>{const b=conti(gruppo(z),E).r[0];
     return `<button class="win" data-z="${z}" aria-pressed="${z===sel}"><span>${Z[z]}</span><b>${b?M[b.m]:'nessuna prova'}</b><span>${b?'±'+Math.round(b.err)+'%':''}</span></button>`}).join('');
   const arpa=Object.keys(D.stazioni).filter(c=>D.stazioni[c].z!=='mia'&&Object.values(D.pioggia).some(p=>p[c]!=null)), op=(v,t)=>`<option value="${v}"${v===sel?' selected':''}>${esc(t)}</option>`;
   const per=(a,f)=>a.sort((x,y)=>nome(x).localeCompare(nome(y),'it')).map(f).join('');
   $('sel').innerHTML=`<optgroup label="Zone">${op('fvg','Tutto il FVG')}${Object.keys(Z).map(z=>op(z,Z[z])).join('')}</optgroup>
-    <optgroup label="Davis">${op(CASA,'Jalmicco (la mia)')}${per(Object.keys(mie).filter(i=>i!==CASA),i=>op(i,nome(i)))}</optgroup>
+    <optgroup label="Davis">${op(CASA,'Jalmicco')}${per(Object.keys(mie).filter(i=>i!==CASA),i=>op(i,nome(i)))}</optgroup>
     <optgroup label="Stazioni ARPA">${per(arpa,c=>op(c,nome(c)))}</optgroup>`;
   const c=conti(ids,E);
   $('rh').textContent=zona?'Classifica: '+chi:'Classifica di '+nome(sel);
-  $('rs').textContent=c.n?`Errore medio su ${c.n===1?'1 peggioramento':c.n+' peggioramenti'}${zona?`, ${c.staz} stazioni`:''}. Più corta è la barra, meglio è.`
+  $('rs').textContent=c.n?`Errore medio su ${c.n===1?'1 peggioramento':c.n+' peggioramenti'}${c.n>1?' dal '+giorno(E.filter(ev=>ids.some(i=>prova(i,ev)?.mm>=MIN)).at(-1)[0],1):''}${zona?`, ${c.staz} stazioni`:''}. Più corta è la barra, meglio è.`
     :mia(sel)?'Ancora niente da confrontare: scrivi qui sopra la pioggia caduta.':'Ancora nessun peggioramento con almeno 5 mm.';
   $('rw').innerHTML=c.n&&c.n<BASTANO?`<p class="warn">${c.n===1?'Un solo peggioramento: è':'Solo '+c.n+' peggioramenti: è ancora'} un indizio, non una classifica vera.</p>`:'';
   $('rl').innerHTML=righe(c.r,c.n,true)+(c.n?['wn2','wn3'].filter(m=>!c.r.some(x=>x.m===m)).map(m=>`<li class="out"><div class="r"><span>${M[m]} <small>di Google</small></span><small>in arrivo</small></div></li>`).join(''):'');
@@ -205,9 +206,9 @@ $('mine').addEventListener('submit',async e=>{
 });
 $('mine').addEventListener('click',e=>{
   if(e.target.id!=='del'||!confirm('Tolgo '+nome(sel)+' e i dati che hai scritto?'))return;
-  delete mie[sel];scrivi('ver-mie',mie);scegli(CASA);
+  delete mie[sel];scrivi('ver-mie',mie);scegli('fvg');
 });
-function scegli(v){sel=v;scrivi('ver-sel',v);disegna()}
+function scegli(v){sel=v;disegna()}
 $('sel').onchange=e=>scegli(e.target.value);
 $('wins').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=b.dataset.z;scegli(z);$('wins').querySelector(`[data-z="${z}"]`).focus({preventScroll:true});$('pick').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
 const apri=v=>{$('add').hidden=!v;$('addB').setAttribute('aria-expanded',v);if(v)$('q').focus();else{$('q').value='';$('hits').innerHTML=''}};
