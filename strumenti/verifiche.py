@@ -2,7 +2,7 @@
 
 Uso: python strumenti/verifiche.py dati/verifiche.json
 - Pioggia: totali giornalieri ARPA FVG (CC BY 4.0), giorno 00-24 UTC. Private (zona "mia", fuori dalle medie):
-  Modotto dal CSV mensile del suo sito, le altre da strumenti/davis.json.
+  Modotto (Davis) dai file WeatherLink del suo sito, le altre da strumenti/davis.json.
 - Previsione del giorno G: la corsa delle 00 UTC del giorno G-1, uguale per tutti i modelli.
   WeatherNext non ha un archivio delle corse vecchie: se quel giorno non viene salvato, resta vuoto.
 I giorni asciutti (nessuna stazione con almeno 5 mm) vengono buttati via quando sono passati.
@@ -10,6 +10,7 @@ I giorni asciutti (nessuna stazione con almeno 5 mm) vengono buttati via quando 
 import json, re, sys, time, pathlib, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 QUI = pathlib.Path(__file__).parent
 STAZ = json.loads((QUI / 'stazioni.json').read_text())
@@ -18,6 +19,7 @@ CORSE = {'d2': 'dwd_icon_d2_native', 'ch2': 'meteoswiss_icon_ch2', 'eu': 'dwd_ic
          'ifs': 'ecmwf_ifs', 'aifs': 'ecmwf_aifs025_single'}
 MEDIE = {'wn2': ('google_weathernext2_ensemble_mean', 'google_weathernext2_ensemble'),
          'wn3': ('google_weathernext3_ensemble_mean', 'google_weathernext3_ensemble_mean')}
+ROMA = ZoneInfo('Europe/Rome')
 SOGLIA = 5
 PAUSA = 10          # ore asciutte che separano due perturbazioni
 ASCIUTTO = .1       # mm medi sulle stazioni in un'ora: sotto, in regione non piove davvero
@@ -49,22 +51,26 @@ def pioggia(cod):
             out[g] = float(m[1])
     return out
 
-def modotto(ora):
-    """{giorno: mm} dal report mensile di Modotto (giorno 00-24 ora italiana).
-    Il report si riempie a ore: un giorno vale solo se c'è già anche il giorno dopo."""
-    mesi = [ora] + [ora.replace(day=1) - timedelta(days=1)] * (ora.day <= 8)
-    out = {}
-    for i, m in enumerate(mesi):
-        if i:
-            time.sleep(10)              # lo chiede il robots.txt del sito
-        x = prendi(f'https://www.meteoproject.it/ftp/stazioni/modotto/csvnoaa.php?mesi={m:%m-%Y}', True) or ''
-        righe = [r.strip().split(';') for r in x.splitlines()]
-        col = righe[0].index('Pioggia') if righe and 'Pioggia' in righe[0] else None
-        for r in righe[1:] if col is not None else []:
-            if len(r) > col and re.fullmatch(r'\d\d', r[0]) and re.fullmatch(r'\d+(\.\d+)?', r[col]):
-                out[f'{m:%Y-%m}-{r[0]}'] = float(r[col])
-    dopo = lambda g: (datetime.fromisoformat(g) + timedelta(days=1)).strftime('%Y-%m-%d')
-    return {g: mm for g, mm in out.items() if dopo(g) in out}
+def modotto():
+    """Davis di Modotto: ({giorno: mm} 00-24 UTC dai dati ogni 10 minuti, {giorno: mm} 00-24 ora italiana dal report del mese).
+    Il primo c'è solo per ieri ed è il migliore; il secondo copre i giorni in cui il giro è saltato."""
+    sito = 'https://www.meteosystem.com/stazioni/modotto/'
+    precisi, conta, ultima = {}, {}, None
+    for r in (prendi(sito + 'downld02.txt', True) or '').splitlines():
+        c = r.split()
+        if len(c) < 18 or not re.fullmatch(r'\d+/\d\d/\d\d', c[0]) or not re.fullmatch(r'\d+\.\d+', c[16]):
+            continue
+        t = datetime.strptime(f'{c[0]} {c[1]}', '%d/%m/%y %H:%M').replace(tzinfo=ROMA).astimezone(timezone.utc)
+        g = (t - timedelta(minutes=1)).strftime('%Y-%m-%d')      # ogni riga è l'intervallo che finisce a quell'ora
+        precisi[g] = precisi.get(g, 0) + float(c[16])
+        conta[g] = conta.get(g, 0) + 1
+        ultima = max(ultima or g, g)
+    precisi = {g: round(mm, 1) for g, mm in precisi.items() if conta[g] >= 140 and g < ultima}   # giorno intero: 144 righe
+    x = prendi(sito + 'NOAAMO.TXT', True) or ''
+    m = re.search(r'for ([A-Z]{3})[A-Z]*\.? +(\d{4})', x)
+    mese = m and 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split().index(m[1]) + 1
+    righe = [c for c in map(str.split, x.splitlines()) if len(c) == 13 and re.fullmatch(r'\d{1,2}', c[0]) and re.fullmatch(r'\d+\.\d+', c[8])] if m else []
+    return precisi, {f'{m[2]}-{mese:02d}-{int(c[0]):02d}': float(c[8]) for c in righe[:-1]}      # l'ultimo giorno può essere a metà
 
 def vicina(cod, tra):
     a = STAZ[cod]
@@ -132,6 +138,9 @@ def main(file):
     file = pathlib.Path(file)
     D = json.loads(file.read_text()) if file.exists() else {}
     P, V, O = D.get('pioggia', {}), D.get('prev', {}), D.get('ore', {})
+    for t in [*P.values(), *(m for v in V.values() for m in v.values())]:
+        for c in t.keys() - STAZ.keys():
+            del t[c]                    # stazioni tolte dall'elenco
     ora = datetime.now(timezone.utc)
     iso = lambda d: d.strftime('%Y-%m-%d')
     oggi, domani = iso(ora), iso(ora + timedelta(days=1))
@@ -146,11 +155,13 @@ def main(file):
     for cod, gg in DAVIS.items():
         for g, mm in gg.items():
             P.setdefault(g, {})[cod] = mm
-    mod = modotto(ora)
-    print('Modotto:', {g: mod[g] for g in sorted(mod)[-7:]} or 'senza dati')
-    for g, mm in mod.items():
-        if g in P:                      # solo giorni che ha anche ARPA
-            P[g]['MODOTTO'] = mm
+    precisi, giornalieri = modotto()
+    print('Modotto:', precisi or 'senza dati', '| report del mese:', giornalieri)
+    for g in P:                         # solo giorni che ha anche ARPA
+        if g in precisi:
+            P[g]['MODVP'] = precisi[g]
+        elif g in giornalieri:
+            P[g].setdefault('MODVP', giornalieri[g])
     bagnato = lambda g: max(P.get(g, {}).values(), default=0) >= SOGLIA
 
     # previsioni: domani, oggi e i giorni piovosi appena passati a cui manca qualcosa
