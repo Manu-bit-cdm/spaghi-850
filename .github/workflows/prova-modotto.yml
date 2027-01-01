@@ -1,0 +1,14 @@
+name: prova-modotto
+on:
+  push:
+    branches: [prova-modotto]
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for u in https://www.meteoproject.it/ftp/stazioni/modotto/ http://www.meteoproject.it/ftp/stazioni/modotto/; do
+            echo "=== $u"; curl -sS -L --max-redirs 5 -m 30 -A "spaghi-850 (github.com/Manu-bit-cdm/spaghi-850)" -D - -o p.html "$u" || true
+            wc -c p.html || true; grep -oiE '(href|src)="[^"]+"' p.html | sort -u | head -80 || true
+          done
