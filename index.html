@@ -232,6 +232,7 @@ footer a{color:var(--rain)}
     <p class="note" id="aiNote" hidden>Linea verde: AICON, il modello di intelligenza artificiale del servizio meteo tedesco. È una corsa sola, senza scenari: dice cosa prevede, non quanto è incerto. Se sta dentro gli spaghi di ICON i due modelli sono d'accordo.</p>
     <p class="note" id="relNote"></p>
   </section>
+  <a class="card ver" href="regimi.html" style="padding:8px 16px"><span>Regime euroatlantico<small id="regNow">Giorno per giorno, dalla media degli scenari ECMWF</small></span><u aria-hidden="true">›</u></a>
   <a class="card ver" href="verifiche.html" style="padding:8px 16px"><span>Chi ci prende?<small>Previsioni e pioggia caduta a confronto, zona per zona</small></span><u aria-hidden="true">›</u></a>
 </main>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetH">
@@ -770,12 +771,17 @@ function regBar(){
   $('regi').hidden=!h;
   $('regi').innerHTML='<span class="top"><b>Regime atlantico (ECMWF)</b><u>Regimi FVG ›</u></span><div class="strip">'+h+'<em></em></div>';
 }
+function regNow(){                             // nella schermata iniziale: il regime di oggi e il prossimo cambio
+  const oggi=new Intl.DateTimeFormat('sv-SE',{timeZone:TZ}).format(Date.now()), i=regD?regD.findIndex(d=>d[0].slice(0,10)===oggi):-1;if(i<0)return;
+  const n=d=>REG[d[6]][0]==='—'?'nessun regime netto':REG[d[6]][0], dopo=regD.slice(i+1).find(d=>d[6]!==regD[i][6]);
+  $('regNow').textContent=`Oggi: ${n(regD[i])}`+(dopo?`. Dal ${fmt(Date.parse(dopo[0]),{day:'numeric',month:'long'})}: ${n(dopo)}`:'')+' (ECMWF)';
+}
 async function regimi(){
   if(regD)return;
   try{
     const r=await fetch('https://raw.githubusercontent.com/Manu-bit-cdm/spaghi-850/dati-regimi/regimi.json');if(!r.ok)return;
     const c=(await r.json()).corse[0];if(Date.now()-Date.parse(c.corsa)>5*DAY)return;      // troppo vecchia: meglio niente
-    regD=c.giorni;regBar();if(S)paint();
+    regD=c.giorni;regBar();regNow();if(S)paint();
   }catch(e){}
 }
 function kindBar(){                            // una colonna ogni 6 ore: quanti scenari danno neve, mista, pioggia o niente
@@ -1173,7 +1179,7 @@ recent.forEach(async(p,i)=>{
   }catch(e){}
 });
 const due=()=>{if(L&&!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
-document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden)rapid()});addEventListener('online',()=>{fails=0;due();rapid();regimi()});setInterval(()=>{due();if(!document.hidden)rapid()},5*60000);
+document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden){rapid();regimi()}});addEventListener('online',()=>{fails=0;due();rapid();regimi()});setInterval(()=>{due();if(!document.hidden)rapid()},5*60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
 if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});
 refresh();rapid();regimi();
