@@ -1,8 +1,11 @@
 name: Verifiche pioggia
 on:
-  schedule:            # UTC: quando tutte le corse delle 00 sono uscite; il secondo giro recupera quello che manca
+  schedule:            # UTC: quando tutte le corse delle 00 sono uscite; GitHub a volte salta un giro, e WeatherNext non si recupera dopo
+    - cron: '7 10 * * *'
     - cron: '20 11 * * *'
+    - cron: '33 12 * * *'
     - cron: '50 13 * * *'
+    - cron: '41 14 * * *'
   workflow_dispatch:
   push:
     branches: [main]
