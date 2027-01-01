@@ -52,30 +52,29 @@ h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:18px;background:transparent;color:var(--mut);font:400 .8rem 'Sora',sans-serif;cursor:pointer;white-space:nowrap}
 .chips button[aria-pressed=true]{background:#2b3c5c;color:var(--txt);font-weight:600}
-.inca{padding:14px 16px}
-.inca .hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.74rem;color:var(--mut)}
-.inca h2{margin:0;font-size:.88rem}
-.inca p{font-size:.92rem;line-height:1.45;margin-top:6px}
-.inca p b{font-weight:600}
-.inca p.ice{color:#ff9db0}
-.inca .q{display:grid;grid-template-columns:repeat(var(--c,12),1fr);gap:3px;height:58px;align-items:end;margin-top:12px;border-bottom:1px solid var(--line)}
-.inca .q i{display:block;border-radius:3px 3px 0 0;min-height:0}
-.inca .ax{display:flex;justify-content:space-between;font:.68rem 'Chivo Mono',monospace;color:var(--mut);margin-top:5px}
-.inca .q.two{position:relative;height:74px}
-.inca .q.two i{align-self:end;grid-row:1}
-.inca .q.two i.nb{background:#2c4166}
-.inca .key{display:flex;gap:14px;flex-wrap:wrap;font-size:.74rem;color:var(--mut);margin-top:8px}
-.inca .key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
-.inca .big{border-left:3px solid #ff9d3c;padding-left:10px}
-.inca h3{font-size:.8rem;font-weight:600;margin:16px 0 0}
-.inca .rucmap{display:flex;gap:14px;align-items:center;margin-top:8px}
-.inca .rucmap svg{width:min(56%,230px);height:auto;flex:none}
-.inca .rucmap span{font-size:.76rem;line-height:1.5;color:var(--mut)}
-.inca table{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:6px}
-.inca th{font-weight:300;color:var(--mut);font-size:.74rem;text-align:left;padding:4px 0}
-.inca td{padding:6px 0;border-top:1px solid var(--line)}
-.inca th+th,.inca td+td{text-align:right}
-.inca p.note{font-size:.76rem;color:var(--mut)}
+.ruc{padding:14px 16px}
+.ruc .hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.74rem;color:var(--mut)}
+.ruc h2{margin:0;font-size:.88rem}
+.ruc p{font-size:.92rem;line-height:1.45;margin-top:6px}
+.ruc p b{font-weight:600}
+.ruc .q{display:grid;grid-template-columns:repeat(var(--c,12),1fr);gap:3px;height:58px;align-items:end;margin-top:12px;border-bottom:1px solid var(--line)}
+.ruc .q i{display:block;border-radius:3px 3px 0 0;min-height:0}
+.ruc .ax{display:flex;justify-content:space-between;font:.68rem 'Chivo Mono',monospace;color:var(--mut);margin-top:5px}
+.ruc .q.two{position:relative;height:74px}
+.ruc .q.two i{align-self:end;grid-row:1}
+.ruc .q.two i.nb{background:#2c4166}
+.ruc .key{display:flex;gap:14px;flex-wrap:wrap;font-size:.74rem;color:var(--mut);margin-top:8px}
+.ruc .key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.ruc .big{border-left:3px solid #ff9d3c;padding-left:10px}
+.ruc h3{font-size:.8rem;font-weight:600;margin:16px 0 0}
+.ruc .rucmap{display:flex;gap:14px;align-items:center;margin-top:8px}
+.ruc .rucmap svg{width:min(56%,230px);height:auto;flex:none}
+.ruc .rucmap span{font-size:.76rem;line-height:1.5;color:var(--mut)}
+.ruc table{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:6px}
+.ruc th{font-weight:300;color:var(--mut);font-size:.74rem;text-align:left;padding:4px 0}
+.ruc td{padding:6px 0;border-top:1px solid var(--line)}
+.ruc th+th,.ruc td+td{text-align:right}
+.ruc p.note{font-size:.76rem;color:var(--mut)}
 .pick{display:grid;gap:8px}
 @media(min-width:620px){.pick{grid-template-columns:1fr 1fr;max-width:760px}.run{grid-column:1/-1}}
 .run{font-size:.8rem;line-height:1.5;color:var(--mut);padding:2px 4px 0}
@@ -88,11 +87,11 @@ h2{font-size:.88rem;font-weight:600;margin-bottom:12px}
 .legend i.band{width:18px;height:10px;border-radius:3px;background:linear-gradient(#e9756a55,#e9756aaa,#e9756a55)}
 .seg.lev{padding:2px;background:transparent}.seg.lev button{min-height:36px;font-size:.78rem}.seg[hidden]{display:none}.seg button:disabled{opacity:.45;cursor:default}
 .seg button:focus-visible{outline:2px solid var(--rain);outline-offset:1px}
-main.load .card:not(.inca){opacity:.4}
+main.load .card:not(.ruc){opacity:.4}
 .i{flex:none;width:44px;height:44px;margin:-14px -12px -14px -6px;border:0;background:none;color:var(--mut);display:inline-grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .i:hover{color:var(--txt)}.i:focus-visible{outline:2px solid var(--rain);outline-offset:-8px;border-radius:12px}
-.inca .hd{align-items:center}.inca .hd h2{flex:1}
+.ruc .hd{align-items:center}.ruc .hd h2{flex:1}
 .runrow{display:flex;align-items:center;gap:8px;min-height:30px}.runrow .run{flex:1}.runrow .i{margin-right:4px;margin-left:auto}
 @media(min-width:620px){.runrow{grid-column:1/-1}}
 .sheet{width:100%;max-width:620px;max-height:88vh;max-height:88dvh;margin:auto auto 0;padding:0;border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;background:var(--panel);color:var(--txt);overflow:hidden}
@@ -193,8 +192,7 @@ footer a{color:var(--rain)}
     <div class="chips" id="chips"></div>
     <p class="tip" id="tip" role="status" hidden></p>
   </section>
-  <section class="card inca" id="inca" aria-live="polite" hidden></section>
-  <section class="card inca" id="ruc" hidden></section>
+  <section class="card ruc" id="ruc" hidden></section>
   <nav class="pick" aria-label="Cosa mostrare">
     <div class="seg mod" role="group" aria-label="Modello"><button data-m="ifs">ECMWF</button><button data-m="aifs">AIFS</button><button data-m="icon">ICON</button><button data-m="google">WeatherNext 2</button><button data-m="wn3">WeatherNext 3</button></div>
     <div class="seg" role="group" aria-label="Variabile"><button data-v="t">Temperatura</button><button data-v="p">Precipitazioni</button><button data-v="c">Insieme</button></div>
@@ -230,7 +228,7 @@ footer a{color:var(--rain)}
   <header><h2 id="sheetH"></h2><button type="button" class="x" id="sheetX" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div class="chips" id="sheetT"></div><div class="bd" id="sheetB" tabindex="-1"></div>
 </dialog>
-<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · prossime ore: INCA di <a href="https://data.hub.geosphere.at/dataset/nowcast-v1-15min-1km">GeoSphere Austria</a> (CC BY 4.0) · fino a domani: ICON-D2-RUC del <a href="https://www.dwd.de/">DWD</a> · modello <span id="modelName"></span></footer>
+<footer>Sviluppato da Manuel Colitti<br>Dati <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · fino a domani: ICON-D2-RUC del <a href="https://www.dwd.de/">DWD</a> · modello <span id="modelName"></span></footer>
 
 <script>
 'use strict';
@@ -283,12 +281,6 @@ const MODELS={
 };
 /* ---- schede informative: runs = ore UTC delle corse, lag = ore prima che Open-Meteo le pubblichi (misurate il 27/12/2026) ---- */
 const INFO={
-  inca:{n:'INCA',h:'INCA, prossime 3 ore',d:'Il sistema del servizio meteo austriaco (GeoSphere) per le prossimissime ore. Parte da quello che sta succedendo adesso, con stazioni, radar e un modello del terreno, e lo sposta in avanti.',
-    f:[['Dettaglio','1 km, un dato ogni 15 minuti'],['Arriva a','3 ore'],['Si aggiorna','ogni 15 minuti'],['Scenari','nessuno, una previsione sola']],
-    si:['Il più preciso sulla pioggia già in corso: quando arriva, quando smette.','Si corregge ogni quarto d\'ora con i dati veri.'],
-    no:['Fa fatica con i temporali che devono ancora nascere o che si rigenerano sul posto.','Oltre un\'ora o due perde precisione in fretta.','La temperatura può essere falsata, per questo qui non la mostro. Vicino a 0° può quindi sbagliare anche fra pioggia e neve.'],
-    x:'È l\'ultimo anello: quando il temporale c\'è già, dice dove sta andando e se insiste sullo stesso posto. Il preavviso però è di un\'ora o due, e se il temporale continua a rigenerarsi può farlo finire troppo presto.',
-    q:'Per decidere adesso: esco, aspetto, porto l\'ombrello.'},
   ruc:{n:'RUC',h:'ICON-D2-RUC, fino a domani',d:'Il modello rapido del servizio meteo tedesco (DWD). Ricalcola l\'atmosfera ogni ora, con un dettaglio che gli permette di far nascere i singoli temporali.',
     f:[['Dettaglio','circa 2 km, ora per ora'],['Arriva a','27 ore'],['Si aggiorna','ogni ora, visibile circa un\'ora dopo'],['Scenari','nessuno: per questo confronto le ultime corse']],
     si:['Vede temporali fermi e piogge concentrate che i modelli globali non possono vedere.','Se più corse di fila insistono, il segnale è serio. Il 16 novembre 2025, prima dell\'alluvione di Versa, la corsa delle 13 metteva già oltre 150 mm in una striscia a pochi km da Cormons.'],
@@ -309,7 +301,7 @@ const INFO={
     f:[['Dettaglio','circa 25 km nei dati usati qui, un dato ogni 3 ore'],['Arriva a','15 giorni, 6 con le corse 06Z e 18Z'],['Scenari','51'],['Qui mostra','temperatura a 850 hPa o a 2 metri, precipitazioni']],
     si:['Fra i più affidabili dai 3 ai 10 giorni.','Tanti scenari: l\'apertura degli spaghi dice bene quanto fidarsi.','Ha gli 850 hPa, quindi riconosce l\'aria calda in quota che trasforma la neve in pioggia.'],
     no:['È l\'ultimo ad arrivare.','Vede montagne smussate: a Tarvisio crede di stare a circa 1.180 m invece di 732. Qui la quota la correggo io, ma resta una stima.','Non vede i singoli temporali.'],
-    x:'Avvisa giorni prima che si prepara una situazione pericolosa, per esempio Scirocco forte e tanta pioggia sulle Prealpi. Dove cadrà il peggio lo dicono poi il RUC, il giorno stesso, e INCA nelle ultime ore.',
+    x:'Avvisa giorni prima che si prepara una situazione pericolosa, per esempio Scirocco forte e tanta pioggia sulle Prealpi. Dove cadrà il peggio lo dice poi il RUC il giorno stesso. Nelle ultime ore guarda il radar.',
     q:'Per la tendenza da 3 a 10 giorni. Oltre, guarda solo se sale o scende.'},
   aifs:{n:'AIFS',h:'AIFS ensemble',runs:[0,6,12,18],lag:8.2,d:'Il modello del Centro europeo basato su intelligenza artificiale, con 51 scenari. Parte dagli stessi dati di ECMWF ma arriva alla previsione per un\'altra strada.',
     f:[['Dettaglio','circa 25 km, un dato ogni 6 ore'],['Arriva a','15 giorni'],['Scenari','51'],['Qui mostra','temperatura a 850 hPa o a 2 metri, precipitazioni']],
@@ -985,42 +977,6 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
 });
 $('retry').onclick=refresh;
 
-/* ---- prossime 3 ore: INCA di GeoSphere Austria, 1 km, un dato ogni 15 minuti ---- */
-const Q=15*60000, ICE='#ff6f8b';
-const PT={1:['pioggia','#3d8bff'],3:['pioggia che gela',ICE],5:['neve','#f1f6ff'],7:['neve mista a pioggia','#b48cff']};
-let near3=null, near3Job=0;                      // {id, ms, run, rows:[{t: fine del quarto d'ora, c, mm, k}]}
-const inInca=p=>p.lat>45.51&&p.lat<49.47&&p.lon>8.11&&p.lon<17.73;
-async function nowcast(){
-  const p=L, me=++near3Job;
-  if(!inInca(p)){$('inca').hidden=true;return}
-  if(near3&&near3.id===p.id){drawInca();if(Date.now()-near3.ms<8*60000)return}else $('inca').hidden=true;
-  try{
-    const j=await getJSON(`https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nowcast-v1-15min-1km?parameters=rr,pt&lat_lon=${p.lat},${p.lon}`,2,8000);
-    const d=j.features[0].properties.parameters, at=x=>Date.parse(x.replace(/([+-]\d\d:\d\d)$/,':00$1'));
-    if(me!==near3Job)return;
-    near3={id:p.id,ms:Date.now(),run:at(j.reference_time),rows:j.timestamps.map((t,i)=>({t:at(t),mm:d.rr.data[i],k:d.pt.data[i]}))};
-    drawInca();
-  }catch(e){}                                    // se manca, il resto della pagina non cambia
-}
-function drawInca(){
-  const box=$('inca'), rows=near3.rows.filter(x=>x.t>Date.now()&&x.mm!=null);
-  if(near3.id!==L.id||rows.length<3){box.hidden=true;return}
-  const hm=t=>new Intl.DateTimeFormat('it-IT',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}).format(t);
-  const wet=x=>x.mm>=.05, kindOf=x=>wet(x)?(PT[x.k]||['precipitazione','#3d8bff'])[0]:'', col=x=>(PT[x.k]||PT[1])[1];
-  const g=[];rows.forEach(x=>{const k=kindOf(x), l=g[g.length-1];l&&l.k===k?l.b=x.t:g.push({k,a:x.t-Q,b:x.t})});
-  const falls=g.filter(x=>x.k), end=rows[rows.length-1].t, sum=rows.reduce((a,x)=>a+x.mm,0);
-  const say=falls.slice(0,3).map((x,i)=>{
-    const now=x.a<=Date.now(), n=i?x.k:x.k[0].toUpperCase()+x.k.slice(1);
-    return `<b>${n}</b> `+(now?(x.b===end?'adesso e per tutte le prossime ore':'adesso, fino alle '+hm(x.b)):'dalle '+hm(x.a)+(x.b===end?'':' alle '+hm(x.b)));
-  }).join(', poi ')+(falls.length>3?', poi ancora a tratti':'');
-  const top=Math.max(1,...rows.map(x=>x.mm));
-  box.innerHTML=`<div class="hd"><h2>Prossime ore, fino alle ${hm(end)}</h2><span>INCA delle ${hm(near3.run)}</span>${iBtn('inca')}</div>`+
-    `<p>${say?say+`. In tutto ${mm(sum)} mm.`:'<b>Asciutto</b>.'}</p>`+
-    (falls.some(x=>x.k==='pioggia che gela')?'<p class="ice">Attenzione: pioggia che gela al suolo, possibile ghiaccio sulle strade.</p>':'')+
-    (say?`<div class="q" style="--c:${rows.length}" role="img" aria-label="Pioggia o neve ogni quarto d'ora">`+rows.map(x=>`<i style="height:${wet(x)?Math.max(6,x.mm/top*100):0}%;background:${col(x)}"></i>`).join('')+`</div><div class="ax"><span>${hm(rows[0].t-Q)}</span><span>più alta: ${mm(Math.max(...rows.map(x=>x.mm)))} mm in 15 min</span><span>${hm(end)}</span></div>`:'');
-  box.hidden=false;
-}
-
 /* ---- fino a domani: ICON-D2-RUC del servizio meteo tedesco, 2 km, una corsa ogni ora, 27 ore ----
    Non guarda solo il paese: legge 37 punti entro 20 km, perché un temporale fermo può stare a pochi km
    (Versa, 16-17 novembre 2025). Le corse passate sono conservate da Open-Meteo ogni 3 ore. */
@@ -1148,7 +1104,7 @@ function go(p,stay){
   const same=p.id===L.id;L=p;fails=0;
   // la posizione del telefono non finisce mai nell'indirizzo della pagina
   history.replaceState(null,'',p===HOME||p.gps?location.pathname:link(p));
-  chips();if(!stay)$('chips').scrollLeft=0;if(same)marks();refresh();nowcast();rapid();
+  chips();if(!stay)$('chips').scrollLeft=0;if(same)marks();refresh();rapid();
 }
 const link=p=>location.pathname+'?'+new URLSearchParams({loc:p.n,lat:p.lat,lon:p.lon,...(p.h==null?{}:{h:p.h})});
 let ask=0,wait4=0,hits=[];
@@ -1205,10 +1161,10 @@ recent.forEach(async(p,i)=>{
   }catch(e){}
 });
 const due=()=>{if(!document.hidden&&!needs(M,V).every(k=>fresh(store[k])))refresh()};
-document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden){nowcast();rapid()}});addEventListener('online',()=>{fails=0;due();nowcast();rapid();regimi()});setInterval(()=>{due();if(!document.hidden){nowcast();rapid()}},5*60000);
+document.addEventListener('visibilitychange',()=>{fails=0;clearTimeout(again);due();if(!document.hidden)rapid()});addEventListener('online',()=>{fails=0;due();rapid();regimi()});setInterval(()=>{due();if(!document.hidden)rapid()},5*60000);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S){base();paint()}},120)});
 if(document.fonts)document.fonts.ready.then(()=>{if(S){base();paint()}});
-refresh();nowcast();rapid();regimi();
+refresh();rapid();regimi();
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
