@@ -131,8 +131,8 @@ def main(file):
     for g in giorni:
         run = datetime.fromisoformat(g) - timedelta(days=1)
         for nome, modello in CORSE.items():
-            if nome in V.get(g, {}):
-                continue
+            if STAZ.keys() <= V.get(g, {}).get(nome, {}).keys():
+                continue              # c'è già, per tutte le stazioni (anche quelle aggiunte dopo)
             t = totale(prendi(f'https://single-runs-api.open-meteo.com/v1/forecast?{punti()}&hourly=precipitation&models={modello}'
                               f'&run={run:%Y-%m-%dT%H:%M}&forecast_hours=49&timezone=GMT'), g)
             if t:
@@ -142,7 +142,7 @@ def main(file):
                 m = prendi(f'https://ensemble-api.open-meteo.com/data/{meta}/static/meta.json')
                 corsa = m and datetime.fromtimestamp(m['last_run_initialisation_time'], timezone.utc).strftime('%Y-%m-%dT%H')
                 print(nome, 'ultima corsa', corsa)
-                if nome in V.get(g, {}) or corsa != f'{run:%Y-%m-%dT%H}':
+                if STAZ.keys() <= V.get(g, {}).get(nome, {}).keys() or corsa != f'{run:%Y-%m-%dT%H}':
                     continue          # solo la corsa delle 00, come gli altri
                 t = totale(prendi(f'https://ensemble-api.open-meteo.com/v1/ensemble?{punti()}&hourly=precipitation&models={modello}'
                                   f'&start_date={oggi}&end_date={iso(ora + timedelta(days=2))}&timezone=GMT'), g)

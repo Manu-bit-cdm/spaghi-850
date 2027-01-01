@@ -32,7 +32,7 @@ select,input{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 .day{margin-top:4px;display:grid;grid-template-columns:1fr 7.5rem;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:.88rem}
 .day input{text-align:right;font-family:'Chivo Mono',monospace}.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .win[aria-pressed=true] span:first-child{color:var(--txt);font-weight:600}
-.win{width:100%;display:grid;grid-template-columns:6.4rem 1fr auto;gap:10px;align-items:baseline;min-height:48px;padding:12px 0;border-top:1px solid var(--line);text-align:left}
+.win{width:100%;display:grid;grid-template-columns:6.8rem 1fr auto;gap:10px;align-items:baseline;min-height:48px;padding:12px 0;border-top:1px solid var(--line);text-align:left}
 .win:first-of-type{margin-top:8px}.win b{color:var(--txt);font-weight:600;white-space:nowrap}.win span:last-child{font-family:'Chivo Mono',monospace;color:var(--txt)}
 .warn{border-left:3px solid #f2c14e;padding-left:10px;font-size:.84rem;color:var(--mut);margin:10px 0 4px}
 ol{list-style:none;padding:0;margin-top:6px}
@@ -64,6 +64,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <details class="card note" id="how" hidden><summary>Come si fanno i conti</summary>
 <p><b>Previsione.</b> Per ogni giorno di pioggia vale quello che ogni modello diceva il giorno prima, con la corsa delle 00 UTC. È uguale per tutti e nessuno può correggersi a pioggia iniziata. Se piove più giorni di fila, si sommano.</p>
 <p><b>Peggioramento.</b> I giorni consecutivi in cui almeno una stazione su dieci ha fatto 5 mm o più. Due perturbazioni vicine restano separate se in mezzo ci sono almeno 10 ore asciutte. Il taglio cade a mezzanotte, perché i dati ARPA sono giornalieri. Finché non è finito, il conto è provvisorio e non entra in classifica.</p>
+<p><b>Zone.</b> Prealpi: a ovest del Tagliamento (da Maniago a Claut) e a est (da Gemona alle Valli del Natisone, con Musi e Uccea). Alpi: a ovest la Carnia, a est Val Resia, Canal del Ferro, Valcanale e Tarvisiano. Fagagna e San Daniele stanno con la pianura.</p>
 <p><b>Errore.</b> È la distanza tra pioggia prevista e caduta, in percentuale di quella caduta: in più o in meno pesa allo stesso modo. Contano solo le stazioni con almeno 5 mm. Per una zona è la media delle sue stazioni.</p>
 <p><b>Sottostima e sovrastima.</b> Sottostima: in media il modello ha previsto meno pioggia di quella caduta. Sovrastima: ne ha prevista di più. Equilibrato: gli errori in più e in meno si compensano, con uno scarto sotto il 5%.</p>
 <p><b>Classifica.</b> È la media di tutti i peggioramenti dal 31 dicembre 2026 in poi. Ognuno pesa uguale e a Capodanno non si azzera.</p>
@@ -79,7 +80,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 const DATI='https://raw.githubusercontent.com/Manu-bit-cdm/spaghi-850/dati-verifiche/verifiche.json';
 const M={d2:'ICON-D2',ch2:'ICON-CH2',eu:'ICON-EU',ifs:'ECMWF',aifs:'ECMWF AIFS',wn2:'WeatherNext 2',wn3:'WeatherNext 3'};
 const CORSE={d2:'dwd_icon_d2_native',ch2:'meteoswiss_icon_ch2',eu:'dwd_icon_eu',ifs:'ecmwf_ifs',aifs:'ecmwf_aifs025_single'};
-const Z={costa:'Costa',pianura:'Pianura',collina:'Pedemontana',monti:'Monti'};
+const Z={costa:'Costa',pianura:'Pianura',preo:'Prealpi ovest',pree:'Prealpi est',alpo:'Alpi ovest',alpe:'Alpi est'};
 const MIN=5, BASTANO=5, CASA='JALMICCO';
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const n1=v=>v.toFixed(1).replace('.',','), avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
@@ -116,7 +117,7 @@ function conti(ids,evs){                    // errore medio: prima tra le stazio
   const t={};let n=0;const staz=new Set();
   for(const ev of evs){
     const q={};let c=0;
-    for(const id of ids){const p=prova(id,ev);if(!p||p.mm<MIN)continue;c++;staz.add(id);
+    for(const id of ids){const p=prova(id,ev);if(!p||p.mm<MIN||!Object.keys(p.prev).length)continue;c++;staz.add(id);
       for(const m in p.prev)(q[m]??=[]).push((p.prev[m]-p.mm)/p.mm*100)}
     if(c)n++;
     for(const m in q)(t[m]??=[]).push({err:avg(q[m].map(Math.abs)),bias:avg(q[m])});
