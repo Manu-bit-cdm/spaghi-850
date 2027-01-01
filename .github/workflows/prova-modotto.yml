@@ -9,6 +9,4 @@ jobs:
     steps:
       - run: |
           A="spaghi-850 (github.com/Manu-bit-cdm/spaghi-850)"; B=https://www.meteosystem.com/stazioni/modotto
-          for f in dati.php mobile.php grafici.php; do echo "=== $f"; curl -sS -L -m 30 -A "$A" -o p.html $B/$f; grep -oiE '(href|src)="[^"]+"' p.html | sort -u | grep -viE 'img/|css|js' | head -40; python3 -c "
-          import re;s=open('p.html',encoding='latin-1').read();s=re.sub(r'(?s)<style.*?</style>|<script.*?</script>|<!--.*?-->','',s);print(re.sub(r'\s+',' ',re.sub('<[^>]*>',' ',s).replace('&nbsp;',' '))[:5000])"; sleep 10; done
-          echo "=== raw"; curl -sS -m 30 -A "$A" $B/index.php | iconv -f latin1 -t utf8 | tr -d '\r' | grep -iE -A3 'Pioggia (giorno|anno|mese)|Dati aggiornati' | cut -c1-400
+          for f in NOAAMO.TXT downld02.txt NOAAPRMO.TXT NOAAPRYR.TXT; do echo "=== $f"; curl -sS -m 30 -A "$A" -w '%{http_code} %{size_download}\n' -D h -o p.txt $B/$f; grep -i last-mod h || true; head -c 3800 p.txt; echo; echo ...; tail -n 3 p.txt; sleep 10; done
