@@ -10,10 +10,4 @@ jobs:
       - run: |
           B=https://www.meteoproject.it/ftp/stazioni/modotto
           A="spaghi-850 (github.com/Manu-bit-cdm/spaghi-850)"
-          curl -sS -m 30 -A "$A" $B/report.php | grep -iE '<form|<input|12-2026|01-2027' | cut -c1-200
-          sleep 10
-          curl -sS -m 30 -A "$A" "$B/report.php" | grep -oE 'value="(1[012]-2026|01-2027)"'
-          sleep 10
-          echo "=== noaa"; curl -sS -m 30 -A "$A" "$B/scriptarchivionoaa.php?tempog=30" | sed 's/<br *\/*>/\n/g' | head -c 12000
-          sleep 10
-          echo "=== noaa post"; curl -sS -m 30 -A "$A" -d "mesi=12-2026" "$B/scriptarchivionoaa.php" | sed 's/<br *\/*>/\n/g' | head -c 12000
+          for m in 12-2026 01-2027; do echo "=== $m"; curl -sS -m 30 -A "$A" -w '\n%{http_code} %{content_type}\n' "$B/csvnoaa.php?mesi=$m"; sleep 10; done
