@@ -54,7 +54,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <h1>Chi ci prende?</h1><p>La pioggia caduta a ogni peggioramento, contro quella prevista il giorno prima.</p></header>
 <main>
 <p class="card" id="msg" role="status">Carico le verifiche…</p>
-<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut">Con il suo errore medio. Tocca una zona per i dettagli.</p><div id="wins"></div></section>
+<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut">Errore medio su tutti i passaggi conclusi. Tocca una zona per i dettagli.</p><div id="wins"></div></section>
 <section class="card pick" id="pick" hidden><label for="sel">Zona o stazione</label><select id="sel"></select>
 <button class="btn ghost" id="addB" aria-expanded="false">+ Aggiungi una stazione Davis</button>
 <div id="add" hidden><label for="q">Dove si trova?</label><input id="q" type="search" autocomplete="off" placeholder="Per esempio Moruzzo"><div class="hits" id="hits" aria-live="polite"></div></div></section>
@@ -146,8 +146,8 @@ function disegna(){
     <optgroup label="Davis">${op(CASA,'Jalmicco')}${per(Object.keys(mie).filter(i=>i!==CASA),i=>op(i,nome(i)))}</optgroup>
     <optgroup label="Stazioni ARPA">${per(arpa,c=>op(c,nome(c)))}</optgroup>`;
   const c=conti(ids,finiti);
-  $('rh').textContent=zona?'Classifica: '+chi:'Classifica di '+nome(sel);
-  $('rs').textContent=c.n?`Errore medio su ${c.n===1?'1 peggioramento':c.n+' peggioramenti'}${c.n>1?' dal '+giorno(finiti.filter(ev=>ids.some(i=>prova(i,ev)?.mm>=MIN)).at(-1)[0],1):''}${zona?`, ${c.staz} stazioni`:''}. Più corta è la barra, meglio è.`
+  $('rh').textContent='Classifica cumulativa: '+(zona?chi:nome(sel));
+  $('rs').textContent=c.n?`Media di tutti i passaggi perturbati conclusi dal ${giorno(finiti.filter(ev=>ids.some(i=>prova(i,ev)?.mm>=MIN)).at(-1)[0],1)}: finora ${c.n}${zona?`, su ${c.staz} stazioni`:''}. Si aggiorna a ogni nuovo passaggio. Barra più corta, modello migliore.`
     :corso&&!finiti.length?'Il peggioramento è ancora in corso: entra in classifica quando è finito.':mia(sel)?'Ancora niente da confrontare: scrivi qui sopra la pioggia caduta.':'Ancora nessun peggioramento con almeno 5 mm.';
   $('rw').innerHTML=c.n&&c.n<BASTANO?`<p class="warn">${c.n===1?'Un solo peggioramento: è':'Solo '+c.n+' peggioramenti: è ancora'} un indizio, non una classifica vera.</p>`:'';
   $('rl').innerHTML=righe(c.r,c.n,true)+(c.n?['wn2','wn3'].filter(m=>!c.r.some(x=>x.m===m)).map(m=>`<li class="out"><div class="r"><span>${M[m]} <small>di Google</small></span><small>in arrivo</small></div></li>`).join(''):'');
