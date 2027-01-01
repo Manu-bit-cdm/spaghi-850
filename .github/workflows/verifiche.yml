@@ -1,0 +1,30 @@
+name: Verifiche pioggia
+on:
+  schedule:            # UTC: quando tutte le corse delle 00 sono uscite; il secondo giro recupera quello che manca
+    - cron: '20 11 * * *'
+    - cron: '50 13 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['strumenti/verifiche.py', 'strumenti/stazioni.json', 'strumenti/davis.json', '.github/workflows/verifiche.yml']
+permissions:
+  contents: write
+concurrency: verifiche
+jobs:
+  conti:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prende i dati già salvati (ramo dati-verifiche)
+        run: |
+          if git fetch --depth 1 origin dati-verifiche; then git worktree add -B dati-verifiche dati FETCH_HEAD
+          else git worktree add --orphan -b dati-verifiche dati; fi
+      - run: python strumenti/verifiche.py dati/verifiche.json
+      - name: Salva
+        working-directory: dati
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add verifiche.json
+          git diff --cached --quiet || (git commit -m "Verifiche: dati aggiornati" && git push origin dati-verifiche)
