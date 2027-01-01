@@ -43,6 +43,8 @@ li{padding:10px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--rain)}
 .bar u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff}
 li .bar i{background:var(--c,var(--rain))}
+.pass{padding:4px 16px}.pass[open]{padding-bottom:16px}.pass summary{justify-content:space-between;gap:10px;list-style:none;min-height:52px}.pass summary::-webkit-details-marker{display:none}.pass summary span{font-size:.8rem;font-weight:400;color:var(--mut);text-align:right}.pass summary b{font-family:'Chivo Mono',monospace;font-weight:400}.pass summary h2::after{content:' ▾';color:var(--mut);font-weight:400}.pass[open] summary h2::after{content:' ▴'}.pass[open] summary span{display:none}
+.sum{font-size:1.02rem;line-height:1.5;padding:2px 2px 4px}.sum b{font-weight:600}
 .mmd{font-size:.78rem;color:var(--mut);margin-top:6px}.mmd b{color:var(--txt);font-weight:400}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--mut);margin-top:8px}.key span{display:flex;align-items:center;gap:6px}.key i{width:14px;height:8px;border-radius:4px}
 li.out{opacity:.72}li.out .bar i{background:#61738f}
@@ -57,12 +59,14 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <h1>Chi ci prende?</h1><p>La pioggia caduta a ogni peggioramento, contro quella prevista il giorno prima.</p></header>
 <main>
 <p class="card" id="msg" role="status">Carico le verifiche…</p>
+<p class="sum" id="sum" hidden></p>
 <section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut"><b>Errore:</b> di quanto sbaglia in media la pioggia, in più o in meno. Esempio: ±15% vuol dire che su 20 mm caduti sbaglia di 3.</p><div class="key"><span><i style="background:#4ade80"></i>fino al 20%</span><span><i style="background:#f2c14e"></i>21–40%</span><span><i style="background:#f0625a"></i>oltre il 40%</span></div><div class="win hd" aria-hidden="true"><span>Zona</span><span>Modello</span><span>Errore</span></div><div id="wins"></div><p class="mut" style="margin-top:6px">Media di tutti i passaggi conclusi. Tocca una zona per i dettagli.</p></section>
 <section class="card pick" id="pick" hidden><label for="sel">Zona o stazione</label><select id="sel"></select>
 <button class="btn ghost" id="addB" aria-expanded="false">+ Aggiungi una stazione Davis</button>
 <div id="add" hidden><label for="q">Dove si trova?</label><input id="q" type="search" autocomplete="off" placeholder="Per esempio Moruzzo"><div class="hits" id="hits" aria-live="polite"></div></div></section>
 <section class="card" id="mine" hidden></section>
-<section class="card" id="rank" hidden><h2 id="rh"></h2><p class="mut" id="rs"></p><div class="key" id="key"><span><i style="background:#4ade80"></i>fino al 20%</span><span><i style="background:#f2c14e"></i>21–40%</span><span><i style="background:#f0625a"></i>oltre il 40%</span></div><div id="rw"></div><ol id="rl"></ol></section>
+<section class="card" id="rank" hidden><h2 id="rh"></h2><p class="mut" id="rs"></p><div id="rw"></div><ol id="rl"></ol></section>
+<h2 id="evh" style="margin:6px 2px -4px" hidden>I singoli passaggi</h2>
 <div id="evs" style="display:grid;gap:14px"></div>
 <details class="card note" id="how" hidden><summary>Come si fanno i conti</summary>
 <p><b>Previsione.</b> Per ogni giorno di pioggia vale quello che ogni modello diceva il giorno prima, con la corsa delle 00 UTC. È uguale per tutti e nessuno può correggersi a pioggia iniziata. Se piove più giorni di fila, si sommano.</p>
@@ -152,24 +156,31 @@ function disegna(){
   $('sel').innerHTML=`<optgroup label="Zone">${op('fvg','Tutto il FVG')}${Object.keys(Z).map(z=>op(z,Z[z])).join('')}</optgroup>
     <optgroup label="Davis">${op(CASA,'Jalmicco')}${per(Object.keys(mie).filter(i=>i!==CASA),i=>op(i,nome(i)))}</optgroup>
     <optgroup label="Stazioni ARPA">${per(arpa,c=>op(c,nome(c)))}</optgroup>`;
+  const g=conti(gruppo('fvg'),finiti), w=g.r[0];
+  $('sum').hidden=!w;
+  if(w)$('sum').innerHTML=`${g.n<BASTANO?`Per ora, dopo ${g.n===1?'un solo passaggio':g.n+' passaggi'}, in`:'In'} Friuli Venezia Giulia ci prende di più <b>${M[w.m]}</b>: sbaglia in media del <b style="color:${voto(w.err)}">${Math.round(w.err)}%</b> ${
+    Math.abs(w.bias)<5?'e non pende né in più né in meno':w.bias<0?'e tende a dare meno pioggia di quella che cade':'e tende a dare più pioggia di quella che cade'}.`;
   const c=conti(ids,finiti);
   $('rh').textContent='Classifica cumulativa: '+(zona?chi:nome(sel));
-  $('rs').textContent=c.n?`Media di tutti i passaggi perturbati conclusi dal ${giorno(finiti.filter(ev=>ids.some(i=>prova(i,ev)?.mm>=MIN)).at(-1)[0],1)}: finora ${c.n}${zona?`, su ${c.staz} stazioni`:''}. Si aggiorna a ogni nuovo passaggio. Barra più corta, modello migliore.`
+  $('rs').textContent=c.n?`Media di ${c.n===1?'1 passaggio':c.n+' passaggi'} dal ${giorno(finiti.filter(ev=>ids.some(i=>prova(i,ev)?.mm>=MIN)).at(-1)[0],1)}${zona?`, su ${c.staz} stazioni`:''}.`
     :corso&&!finiti.length?'Il peggioramento è ancora in corso: entra in classifica quando è finito.':mia(sel)?'Ancora niente da confrontare: scrivi qui sopra la pioggia caduta.':'Ancora nessun peggioramento con almeno 5 mm.';
   $('rw').innerHTML=c.n&&c.n<BASTANO?`<p class="warn">${c.n===1?'Un solo peggioramento: è':'Solo '+c.n+' peggioramenti: è ancora'} un indizio, non una classifica vera.</p>`:'';
-  $('key').hidden=!c.n;$('rl').innerHTML=righe(c.r,c.n,true)+(c.n?['wn2','wn3'].filter(m=>!c.r.some(x=>x.m===m)).map(m=>`<li class="out"><div class="r"><span>${M[m]} <small>di Google</small></span><small>in arrivo</small></div></li>`).join(''):'');
+  $('rl').innerHTML=righe(c.r,c.n,true)+(c.n?['wn2','wn3'].filter(m=>!c.r.some(x=>x.m===m)).map(m=>`<li class="out"><div class="r"><span>${M[m]} <small>di Google</small></span><small>in arrivo</small></div></li>`).join(''):'');
+  let prima=true;
+  const scheda=(tit,m,err,corpo)=>{const o=prima;prima=false;return `<details class="card pass"${o?' open':''}><summary><h2>${tit}</h2><span>${m?`${M[m]} <b style="color:${voto(err)}">${Math.round(Math.abs(err))}%</b>`:''}</span></summary>${corpo}</details>`};
   $('evs').innerHTML=E.map(ev=>{
     const nota=inCorso(ev)?`<p class="mut"><b>In corso.</b> Conto provvisorio: entra in classifica quando il peggioramento è finito.</p>`:'';
     if(zona){
       const k=conti(ids,[ev]);if(!k.n)return '';
       const mm=ids.map(i=>[i,prova(i,ev)?.mm]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
-      return `<section class="card"><h2>${titolo(ev)}</h2>${nota}<p class="mut">Da ${n1(mm.at(-1)[1])} mm (${esc(nome(mm.at(-1)[0]))}) a ${n1(mm[0][1])} mm (${esc(nome(mm[0][0]))}).</p><ol>${righe(k.r,1)}</ol></section>`;
+      return scheda(titolo(ev),k.r[0].m,k.r[0].err,`${nota}<p class="mut">Da ${n1(mm.at(-1)[1])} mm (${esc(nome(mm.at(-1)[0]))}) a ${n1(mm[0][1])} mm (${esc(nome(mm[0][0]))}).</p><ol>${righe(k.r,1)}</ol>`);
     }
     const o=prova(sel,ev);if(!o)return '';
     const l=Object.entries(o.prev).sort((a,b)=>Math.abs(a[1]-o.mm)-Math.abs(b[1]-o.mm)), mx=Math.max(o.mm,...l.map(x=>x[1]),1)*1.05;
-    return `<section class="card"><h2>${titolo(ev)}: caduti ${n1(o.mm)} mm</h2>${nota}<p class="mut">La riga bianca è la pioggia caduta.${o.mm<MIN?' Sotto i 5 mm non conta per la classifica.':''}</p><ol>${
-      l.map(([m,v],i)=>`<li class="${i?'':'first'}"><div class="r"><span>${M[m]}</span><span class="n">${n1(v)} mm <small>${o.mm?pc((v-o.mm)/o.mm*100):''}</small></span></div><div class="bar"><i style="width:${v/mx*100}%;--c:${o.mm?voto((v-o.mm)/o.mm*100):'#61738f'}"></i><u style="left:${o.mm/mx*100}%"></u></div>${scarto(o.mm-v)}</li>`).join('')||'<li class="mut">Previsioni non disponibili.</li>'}</ol></section>`}).join('');
+    return scheda(`${titolo(ev)}: ${n1(o.mm)} mm`,o.mm&&l[0]?.[0],l[0]?(l[0][1]-o.mm)/o.mm*100:0,`${nota}<p class="mut">La riga bianca è la pioggia caduta.${o.mm<MIN?' Sotto i 5 mm non conta per la classifica.':''}</p><ol>${
+      l.map(([m,v],i)=>`<li class="${i?'':'first'}"><div class="r"><span>${M[m]}</span><span class="n">${n1(v)} mm <small>${o.mm?pc((v-o.mm)/o.mm*100):''}</small></span></div><div class="bar"><i style="width:${v/mx*100}%;--c:${o.mm?voto((v-o.mm)/o.mm*100):'#61738f'}"></i><u style="left:${o.mm/mx*100}%"></u></div>${scarto(o.mm-v)}</li>`).join('')||'<li class="mut">Previsioni non disponibili.</li>'}</ol>`)}).join('');
   miaScheda();
+  $('evh').hidden=!$('evs').innerHTML;
   for(const i of ['best','pick','rank','how'])$(i).hidden=false;
   $('msg').hidden=true;
 }
