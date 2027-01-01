@@ -8,9 +8,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          A="spaghi-850 (github.com/Manu-bit-cdm/spaghi-850)"
-          g(){ echo "=== $1"; curl -sS -L -m 30 -A "$A" -w '\n%{http_code} %{url_effective}\n' -o p.html "$1" || true; }
-          g https://www.meteoproject.it/; tr '>' '\n' < p.html | grep -iE 'modotto|moruzzo|stazioni' | cut -c1-250 | sort -u | head -40; sleep 10
-          g https://www.meteoproject.it/ftp/stazioni/; head -c 1500 p.html; sleep 10
-          g https://www.meteonetwork.eu/robots.txt; head -c 2500 p.html
-          g https://www.meteonetwork.eu/en/weather-station/fvg105-meteorological-station/archive; wc -c p.html; grep -iE 'ajax|fetch\(|axios|\.post|\.get\(|url:|wire:|csrf|<form' p.html | cut -c1-250 | head -40
+          A="spaghi-850 (github.com/Manu-bit-cdm/spaghi-850)"; B=https://www.meteosystem.com
+          g(){ echo "=== $1"; curl -sS -L -m 30 -A "$A" -w '\n%{http_code} %{content_type} %{url_effective}\n' -o p.html "$1" || true; }
+          g $B/robots.txt; head -c 1500 p.html; sleep 10
+          g $B/stazioni/modotto/index.php; grep -oiE 'href="[^"]+"' p.html | sort -u | head -40; sed 's/<[^>]*>/ /g' p.html | tr -s ' \t\r\n' ' ' | tail -c 3500; sleep 10
+          g $B/stazioni/modotto/report.php; grep -oE '(href|src|action)="[^"]*(noaa|csv)[^"]*"' p.html | sort -u; sleep 10
+          g "$B/stazioni/modotto/csvnoaa.php?mesi=12-2026"; head -c 4000 p.html; sleep 10
+          g "$B/stazioni/modotto/csvnoaa.php?mesi=01-2027"; head -c 1000 p.html
