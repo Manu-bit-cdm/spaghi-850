@@ -8,7 +8,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for u in https://www.meteoproject.it/ftp/stazioni/modotto/ http://www.meteoproject.it/ftp/stazioni/modotto/; do
-            echo "=== $u"; curl -sS -L --max-redirs 5 -m 30 -A "spaghi-850 (github.com/Manu-bit-cdm/spaghi-850)" -D - -o p.html "$u" || true
-            wc -c p.html || true; grep -oiE '(href|src)="[^"]+"' p.html | sort -u | head -80 || true
+          B=https://www.meteoproject.it
+          for u in $B/robots.txt $B/ftp/stazioni/modotto/report.php $B/ftp/stazioni/modotto/archivio.php $B/ftp/stazioni/modotto/dati.php; do
+            echo "=== $u"; curl -sS -m 30 -A "spaghi-850 (github.com/Manu-bit-cdm/spaghi-850)" -w '%{http_code}\n' -o p.html "$u" || true
+            sed -e 's/<script[^>]*>.*<\/script>//g' p.html | grep -v '^[[:space:]]*$' | head -c 9000; echo; sleep 2
           done
