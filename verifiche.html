@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1320">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Chi ci prende">
+<title>Chi ci prende? · Spaghi meteo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Chivo+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1320;--panel:#131c2c;--line:#22304a;--txt:#e9eff8;--mut:#9fb1ca;--rain:#4aa3ff;--ok:#4ade80}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--txt);font:300 16px/1.5 Sora,sans-serif;padding:env(safe-area-inset-top) 0 calc(32px + env(safe-area-inset-bottom))}
+header,main,footer{max-width:760px;margin:auto;padding:14px 14px 0}
+.mut,header p{color:var(--mut);font-size:.82rem}
+.back{display:inline-flex;align-items:center;min-height:44px;color:#8cc4ff;text-decoration:none;font-size:.88rem;font-weight:400}
+h1{font-size:1.7rem;line-height:1.15;font-weight:600;margin:4px 0 8px}
+h2{font-size:.95rem;font-weight:600}h3{font-size:.88rem;font-weight:600}
+main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+button{font:400 .88rem Sora,sans-serif;color:var(--mut);background:transparent;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--rain);outline-offset:2px}
+.pick{display:grid;gap:10px}
+label{font-size:.82rem;color:var(--mut)}
+select,input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:#182338;color:var(--txt);padding:0 14px;font:400 16px Sora,sans-serif}
+.btn{min-height:46px;padding:0 16px;border:1px solid #35486b;border-radius:12px;color:var(--txt);background:#2b3c5c;font-weight:600}
+.btn.ghost{background:transparent;font-weight:400}.btn:disabled{opacity:.5}
+.hits button{display:block;width:100%;min-height:48px;text-align:left;border-top:1px solid var(--line);color:var(--txt);padding:8px 2px}.hits small{display:block;color:var(--mut);font-weight:300}
+.day{margin-top:4px;display:grid;grid-template-columns:1fr 7.5rem;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:.88rem}
+.day input{text-align:right;font-family:'Chivo Mono',monospace}.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.win[aria-pressed=true] span:first-child{color:var(--txt);font-weight:600}
+.win{width:100%;display:grid;grid-template-columns:6.4rem 1fr auto;gap:10px;align-items:baseline;min-height:48px;padding:12px 0;border-top:1px solid var(--line);text-align:left}
+.win:first-of-type{margin-top:8px}.win b{color:var(--txt);font-weight:600;white-space:nowrap}.win span:last-child{font-family:'Chivo Mono',monospace;color:var(--txt)}
+.warn{border-left:3px solid #f2c14e;padding-left:10px;font-size:.84rem;color:var(--mut);margin:10px 0 4px}
+ol{list-style:none;padding:0;margin-top:6px}
+li{padding:10px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
+.r{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:.88rem;font-weight:400}
+.r .n{font:400 .88rem 'Chivo Mono',monospace;white-space:nowrap}.r small{color:var(--mut);font-weight:300;font-size:.78rem}
+.bar{position:relative;height:8px;border-radius:4px;background:#1b2740;margin-top:7px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--rain)}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff}
+li.first .bar i{background:var(--ok)}li.out{opacity:.72}li.out .bar i{background:#61738f}
+.ev{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:2px}
+.zone{margin-top:14px}.zone .got{font-size:.84rem;color:var(--mut)}.zone .got b{color:var(--txt);font-weight:600}
+.note{font-size:.84rem;color:var(--mut)}.note p+p{margin-top:8px}.note b{color:var(--txt);font-weight:600}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:.92rem}
+footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
+[hidden]{display:none!important}
+</style></head><body>
+<header><a class="back" href="./">‹ Spaghi meteo</a>
+<h1>Chi ci prende?</h1><p>La pioggia caduta a ogni peggioramento, contro quella prevista il giorno prima.</p></header>
+<main>
+<p class="card" id="msg" role="status">Carico le verifiche…</p>
+<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut">Con il suo errore medio. Tocca una zona per i dettagli.</p><div id="wins"></div></section>
+<section class="card pick" id="pick" hidden><label for="sel">Zona o stazione</label><select id="sel"></select>
+<button class="btn ghost" id="addB" aria-expanded="false">+ Aggiungi una stazione Davis</button>
+<div id="add" hidden><label for="q">Dove si trova?</label><input id="q" type="search" autocomplete="off" placeholder="Per esempio Moruzzo"><div class="hits" id="hits" aria-live="polite"></div></div></section>
+<section class="card" id="mine" hidden></section>
+<section class="card" id="rank" hidden><h2 id="rh"></h2><p class="mut" id="rs"></p><div id="rw"></div><ol id="rl"></ol></section>
+<div id="evs" style="display:grid;gap:14px"></div>
+<details class="card note" id="how" hidden><summary>Come si fanno i conti</summary>
+<p><b>Previsione.</b> Per ogni giorno di pioggia vale quello che ogni modello diceva il giorno prima, con la corsa delle 00 UTC. È uguale per tutti e nessuno può correggersi a pioggia iniziata. Se piove più giorni di fila, si sommano.</p>
+<p><b>Peggioramento.</b> I giorni consecutivi in cui almeno una stazione su dieci ha fatto 5 mm o più. Si ferma dopo un giorno più asciutto.</p>
+<p><b>Errore.</b> È la distanza tra pioggia prevista e caduta, in percentuale di quella caduta: in più o in meno pesa allo stesso modo. Contano solo le stazioni con almeno 5 mm. Per una zona è la media delle sue stazioni.</p>
+<p><b>Stazioni ARPA.</b> La pioggia arriva da sola ogni giorno, verso le 12:30. Il giorno ARPA va dalle 00 alle 24 UTC, cioè dall’una all’una in inverno: con una Davis, che conta da mezzanotte, può esserci una piccola differenza.</p>
+<p><b>Stazioni Davis.</b> I mm che scrivi restano su questo telefono. Se non apri la pagina per un po’, il telefono può cancellarli: conviene tenerne una copia.</p>
+<p><button class="btn ghost" id="copy">Copia i miei dati</button></p>
+<p><b>Attenzione.</b> Un pluviometro è un punto, un modello una casella larga da 2 a 25 km. Servono almeno cinque peggioramenti per fidarsi un po’. WeatherNext entra dal 2 gennaio 2027, perché prima non veniva salvato.</p>
+<p><b>Fonti.</b> Pioggia: <a href="https://www.meteo.fvg.it/">ARPA FVG – OSMER</a>, dati non validati, CC BY 4.0. Previsioni: <a href="https://open-meteo.com/">Open-Meteo</a>. Jalmicco: stazione di Manuel Colitti.</p>
+</details>
+</main>
+<footer>Manuel Colitti</footer>
+<script>
+const DATI='https://raw.githubusercontent.com/Manu-bit-cdm/spaghi-850/dati-verifiche/verifiche.json';
+const M={d2:'ICON-D2',ch2:'ICON-CH2',eu:'ICON-EU',ifs:'ECMWF',aifs:'ECMWF AIFS',wn2:'WeatherNext 2',wn3:'WeatherNext 3'};
+const CORSE={d2:'dwd_icon_d2_native',ch2:'meteoswiss_icon_ch2',eu:'dwd_icon_eu',ifs:'ecmwf_ifs',aifs:'ecmwf_aifs025_single'};
+const Z={costa:'Costa',pianura:'Pianura',collina:'Pedemontana',monti:'Monti'};
+const MIN=5, BASTANO=5, CASA='JALMICCO';
+const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n1=v=>v.toFixed(1).replace('.',','), avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const pc=v=>{const r=Math.round(v);return r===0?'0%':(r>0?'+':'−')+Math.abs(r)+'%'};
+const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const giorno=(g,a)=>{const [y,m,d]=g.split('-');return `${+d} ${MESI[m-1]}${a?' '+y:''}`};
+const dopo=(g,n=1)=>new Date(Date.parse(g+'T00:00Z')+n*864e5).toISOString().slice(0,10);
+const leggi=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch(e){return v}};
+const scrivi=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+// mie: {id:{n,lat,lon,q,mm:{giorno:mm},prev:{giorno:{modello:mm}}}}
+let D=null, E=[], mie=leggi('ver-mie',{}), sel=leggi('ver-sel',CASA);
+
+/* ---- dati ---- */
+function eventi(){
+  const arpa=Object.keys(D.stazioni).filter(c=>D.stazioni[c].z!=='mia');
+  const ok=Object.keys(D.pioggia).filter(g=>{const v=arpa.map(c=>D.pioggia[g][c]).filter(x=>x!=null);return v.length&&v.filter(x=>x>=MIN).length/v.length>=.1}).sort();
+  const out=[];
+  for(const g of ok){const u=out.at(-1);u&&dopo(u.at(-1))===g?u.push(g):out.push([g])}
+  return out.reverse();
+}
+const mia=id=>id===CASA||!!mie[id];
+const nome=id=>mie[id]?.n||D.stazioni[id]?.n||id;
+const caduta=(id,g)=>mie[id]?.mm?.[g]??D.pioggia[g]?.[id];
+const prevista=(id,g,m)=>D.prev[g]?.[m]?.[id]??mie[id]?.prev?.[g]?.[m];
+function prova(id,ev){                      // {mm, prev} di una stazione in un peggioramento, null se manca un giorno
+  const v=ev.map(g=>caduta(id,g));if(v.some(x=>x==null))return null;
+  const prev={};
+  for(const m in M){const p=ev.map(g=>prevista(id,g,m));if(!p.some(x=>x==null))prev[m]=p.reduce((a,b)=>a+b,0)}
+  return {mm:v.reduce((a,b)=>a+b,0),prev};
+}
+const gruppo=s=>s==='fvg'?Object.keys(D.stazioni).filter(c=>D.stazioni[c].z!=='mia'):Z[s]?Object.keys(D.stazioni).filter(c=>D.stazioni[c].z===s):[s];
+function conti(ids,evs){                    // errore medio: prima tra le stazioni di un peggioramento, poi tra i peggioramenti
+  const t={};let n=0;const staz=new Set();
+  for(const ev of evs){
+    const q={};let c=0;
+    for(const id of ids){const p=prova(id,ev);if(!p||p.mm<MIN)continue;c++;staz.add(id);
+      for(const m in p.prev)(q[m]??=[]).push((p.prev[m]-p.mm)/p.mm*100)}
+    if(c)n++;
+    for(const m in q)(t[m]??=[]).push({err:avg(q[m].map(Math.abs)),bias:avg(q[m])});
+  }
+  const r=Object.entries(t).map(([m,a])=>({m,n:a.length,err:avg(a.map(x=>x.err)),bias:avg(a.map(x=>x.bias))}));
+  const top=Math.max(0,...r.map(x=>x.n));
+  r.forEach(x=>x.poche=x.n*2<top);          // chi ha meno della metà delle prove va in coda
+  r.sort((a,b)=>a.poche-b.poche||a.err-b.err);
+  return {r,n,staz:staz.size};
+}
+/* ---- disegno ---- */
+const righe=(r,n,num)=>{const mx=Math.max(50,...r.map(x=>x.err));return r.map((x,i)=>`<li class="${i?'':'first'}"><div class="r"><span>${num?i+1+'. ':''}${M[x.m]} <small>${
+  Math.abs(x.bias)<5?'equilibrato':x.bias<0?'ne dà poca':'ne dà troppa'}${x.n<n?` · ${x.n} ${x.n===1?'prova':'prove'}`:''}</small></span><span class="n">${Math.round(x.err)}%</span></div><div class="bar"><i style="width:${x.err/mx*100}%"></i></div></li>`).join('')};
+const titolo=ev=>ev.length===1?giorno(ev[0],1):ev[0].slice(0,7)===ev.at(-1).slice(0,7)?`${+ev[0].slice(8)}–${giorno(ev.at(-1),1)}`:`${giorno(ev[0])} – ${giorno(ev.at(-1),1)}`;
+const inCorso=ev=>ev.at(-1)===D.ultimo;
+
+function disegna(){
+  if(sel!=='fvg'&&!Z[sel]&&!mie[sel]&&!D.stazioni[sel])sel=CASA;
+  const ids=gruppo(sel), zona=sel==='fvg'||!!Z[sel], chi=sel==='fvg'?'tutto il FVG':Z[sel]?.toLowerCase();
+  $('wins').innerHTML=Object.keys(Z).map(z=>{const b=conti(gruppo(z),E).r[0];
+    return `<button class="win" data-z="${z}" aria-pressed="${z===sel}"><span>${Z[z]}</span><b>${b?M[b.m]:'nessuna prova'}</b><span>${b?'±'+Math.round(b.err)+'%':''}</span></button>`}).join('');
+  const arpa=Object.keys(D.stazioni).filter(c=>D.stazioni[c].z!=='mia'&&Object.values(D.pioggia).some(p=>p[c]!=null)), op=(v,t)=>`<option value="${v}"${v===sel?' selected':''}>${esc(t)}</option>`;
+  const per=(a,f)=>a.sort((x,y)=>nome(x).localeCompare(nome(y),'it')).map(f).join('');
+  $('sel').innerHTML=`<optgroup label="Zone">${op('fvg','Tutto il FVG')}${Object.keys(Z).map(z=>op(z,Z[z])).join('')}</optgroup>
+    <optgroup label="Davis">${op(CASA,'Jalmicco (la mia)')}${per(Object.keys(mie).filter(i=>i!==CASA),i=>op(i,nome(i)))}</optgroup>
+    <optgroup label="Stazioni ARPA">${per(arpa,c=>op(c,nome(c)))}</optgroup>`;
+  const c=conti(ids,E);
+  $('rh').textContent=zona?'Classifica: '+chi:'Classifica di '+nome(sel);
+  $('rs').textContent=c.n?`Errore medio su ${c.n===1?'1 peggioramento':c.n+' peggioramenti'}${zona?`, ${c.staz} stazioni`:''}. Più corta è la barra, meglio è.`
+    :mia(sel)?'Ancora niente da confrontare: scrivi qui sopra la pioggia caduta.':'Ancora nessun peggioramento con almeno 5 mm.';
+  $('rw').innerHTML=c.n&&c.n<BASTANO?`<p class="warn">${c.n===1?'Un solo peggioramento: è':'Solo '+c.n+' peggioramenti: è ancora'} un indizio, non una classifica vera.</p>`:'';
+  $('rl').innerHTML=righe(c.r,c.n,true);
+  $('evs').innerHTML=E.map(ev=>{
+    const nota=inCorso(ev)?`<p class="mut">Conto provvisorio: se piove ancora, il giorno dopo si aggiunge.</p>`:'';
+    if(zona){
+      const k=conti(ids,[ev]);if(!k.n)return '';
+      const mm=ids.map(i=>[i,prova(i,ev)?.mm]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
+      return `<section class="card"><h2>${titolo(ev)}</h2>${nota}<p class="mut">Da ${n1(mm.at(-1)[1])} mm (${esc(nome(mm.at(-1)[0]))}) a ${n1(mm[0][1])} mm (${esc(nome(mm[0][0]))}).</p><ol>${righe(k.r,1)}</ol></section>`;
+    }
+    const o=prova(sel,ev);if(!o)return '';
+    const l=Object.entries(o.prev).sort((a,b)=>Math.abs(a[1]-o.mm)-Math.abs(b[1]-o.mm)), mx=Math.max(o.mm,...l.map(x=>x[1]),1)*1.05;
+    return `<section class="card"><h2>${titolo(ev)}: caduti ${n1(o.mm)} mm</h2>${nota}<p class="mut">La riga bianca è la pioggia caduta.${o.mm<MIN?' Sotto i 5 mm non conta per la classifica.':''}</p><ol>${
+      l.map(([m,v],i)=>`<li class="${i?'':'first'}"><div class="r"><span>${M[m]}</span><span class="n">${n1(v)} mm <small>${o.mm?pc((v-o.mm)/o.mm*100):''}</small></span></div><div class="bar"><i style="width:${v/mx*100}%"></i><u style="left:${o.mm/mx*100}%"></u></div></li>`).join('')||'<li class="mut">Previsioni non disponibili.</li>'}</ol></section>`}).join('');
+  miaScheda();
+  for(const i of ['best','pick','rank','how'])$(i).hidden=false;
+  $('msg').hidden=true;
+}
+function miaScheda(msg=''){
+  $('mine').hidden=!mia(sel);if(!mia(sel))return;
+  const gg=E.slice(0,4).flatMap(ev=>[...ev].reverse());
+  $('mine').innerHTML=`<h2>Pioggia caduta a ${esc(nome(sel))}</h2><p class="mut">Scrivi i mm di ogni giorno di pioggia. Se non è piovuto, scrivi 0.</p><form id="f">${
+    gg.map(g=>`<div class="day"><label for="g${g}">${giorno(g,1)}</label><input id="g${g}" data-g="${g}" inputmode="decimal" autocomplete="off" placeholder="mm" value="${caduta(sel,g)!=null?String(caduta(sel,g)).replace('.',','):''}"></div>`).join('')||'<p class="mut">Nessun peggioramento ancora.</p>'}
+    <div class="acts"><button class="btn" id="save">Salva e confronta</button>${sel!==CASA?'<button type="button" class="btn ghost" id="del">Togli stazione</button>':''}</div><p class="mut" id="fm" role="status" style="margin-top:8px">${esc(msg)}</p></form>`;
+}
+/* ---- previsioni per un punto qualsiasi ---- */
+async function json(u){const r=await fetch(u,{signal:AbortSignal.timeout?.(20000)});if(!r.ok)throw Error(r.status);return r.json()}
+async function previsioni(s,g){             // corsa delle 00 del giorno prima, somma 00-24 UTC del giorno g
+  const out={...s.prev?.[g]}, run=dopo(g,-1);
+  await Promise.all(Object.entries(CORSE).map(async([m,id])=>{
+    if(out[m]!=null)return;
+    try{
+      const j=await json(`https://single-runs-api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}${s.q!=null?'&elevation='+s.q:''}&hourly=precipitation&models=${id}&run=${run}T00:00&forecast_hours=49&timezone=GMT`);
+      const v=j.hourly.precipitation.slice(25,49);
+      if(j.hourly.time[25]===g+'T01:00'&&v.length===24&&!v.some(x=>x==null))out[m]=Math.round(v.reduce((a,b)=>a+b,0)*10)/10;
+    }catch(e){}
+  }));
+  // WeatherNext non ha archivio per punto: vale la stazione più vicina (le sue caselle sono comunque larghe)
+  const d=c=>{const t=D.stazioni[c];return ((t.lat-s.lat)*111)**2+((t.lon-s.lon)*77)**2}, v=Object.keys(D.stazioni).sort((a,b)=>d(a)-d(b))[0];
+  for(const m of ['wn2','wn3'])if(D.prev[g]?.[m]?.[v]!=null)out[m]=D.prev[g][m][v];
+  return out;
+}
+$('mine').addEventListener('submit',async e=>{
+  e.preventDefault();const id=sel, mm={};
+  for(const i of $('mine').querySelectorAll('[data-g]')){
+    const t=i.value.trim().replace(',','.');if(!t){mm[i.dataset.g]=null;continue}
+    const v=Number(t);if(!(v>=0&&v<1000)){$('fm').textContent='Controlla il valore del '+giorno(i.dataset.g)+': serve un numero in mm.';i.focus();return}
+    mm[i.dataset.g]=v;
+  }
+  const s=mie[id]??={n:D.stazioni[id].n,lat:D.stazioni[id].lat,lon:D.stazioni[id].lon,q:D.stazioni[id].q};
+  s.mm??={};s.prev??={};
+  for(const [g,v] of Object.entries(mm))if(v==null)delete s.mm[g];else s.mm[g]=v;
+  $('save').disabled=true;$('fm').textContent='Cerco cosa dicevano i modelli…';
+  let vuoti=0;
+  if(id!==CASA)for(const g in s.mm){s.prev[g]=await previsioni(s,g);if(!Object.keys(s.prev[g]).length)vuoti++}
+  const ok=scrivi('ver-mie',mie);
+  if(sel!==id)return;
+  disegna();
+  $('fm').textContent=!ok?'Questo telefono non mi lascia salvare: i dati spariranno chiudendo la pagina.':vuoti?'Salvato, ma non trovo le previsioni di qualche giorno. Riprova più tardi con Salva.':'Salvato.';
+});
+$('mine').addEventListener('click',e=>{
+  if(e.target.id!=='del'||!confirm('Tolgo '+nome(sel)+' e i dati che hai scritto?'))return;
+  delete mie[sel];scrivi('ver-mie',mie);scegli(CASA);
+});
+function scegli(v){sel=v;scrivi('ver-sel',v);disegna()}
+$('sel').onchange=e=>scegli(e.target.value);
+$('wins').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=b.dataset.z;scegli(z);$('wins').querySelector(`[data-z="${z}"]`).focus({preventScroll:true});$('pick').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+const apri=v=>{$('add').hidden=!v;$('addB').setAttribute('aria-expanded',v);if(v)$('q').focus();else{$('q').value='';$('hits').innerHTML=''}};
+$('addB').onclick=()=>apri($('add').hidden);
+let att,giro=0,trovati=[];
+$('q').oninput=()=>{clearTimeout(att);const q=$('q').value.trim(),me=++giro;if(q.length<3){$('hits').innerHTML='';return}
+  att=setTimeout(async()=>{
+    try{
+      const j=await json(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=30&language=it&countryCode=IT`);
+      if(me!==giro)return;
+      trovati=(j.results||[]).filter(x=>/Friuli/i.test(x.admin1||'')).slice(0,6);
+      $('hits').innerHTML=trovati.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.name)}<small>${esc([x.admin3!==x.name&&x.admin3,x.admin2].filter(Boolean).join(', '))}</small></button>`).join('')||'<p class="mut">Nessuna località del Friuli Venezia Giulia con questo nome. Prova con il comune.</p>';
+    }catch(e){if(me===giro)$('hits').innerHTML='<p class="mut">Ricerca non riuscita. Controlla la connessione e riprova.</p>'}
+  },300)};
+$('hits').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const x=trovati[b.dataset.i],id='m'+x.id;
+  mie[id]??={n:x.name,lat:x.latitude,lon:x.longitude,q:x.elevation!=null?Math.round(x.elevation):null,mm:{},prev:{}};
+  scrivi('ver-mie',mie);apri(false);scegli(id)};
+$('copy').onclick=async()=>{const t=JSON.stringify(mie);try{await navigator.clipboard.writeText(t);$('copy').textContent='Copiato'}catch(e){prompt('Copia questo testo:',t)}};
+(async()=>{
+  let j=null;
+  try{j=await json(DATI);scrivi('ver-dati',j)}catch(e){j=leggi('ver-dati',null)}
+  if(!j?.pioggia){$('msg').textContent='Non riesco a caricare le verifiche. Controlla la rete e riapri la pagina.';return}
+  D=j;E=eventi();disegna();
+})();
+</script></body></html>

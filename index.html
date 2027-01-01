@@ -174,6 +174,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 footer{text-align:center;color:var(--mut);font-size:.72rem;line-height:1.7;margin-top:22px;padding:0 14px}
 footer a{color:var(--rain)}
 [hidden]{display:none!important}
+.ver{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;color:inherit;text-decoration:none;font-size:.88rem;font-weight:600}
+.ver small{display:block;font-size:.76rem;font-weight:300;color:var(--mut)}.ver u{color:var(--rain);text-decoration:none;font-size:1.2rem}
+.ver:focus-visible{outline:2px solid var(--rain);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -223,6 +226,7 @@ footer a{color:var(--rain)}
     <p class="note" id="aiNote" hidden>Linea verde: AICON, il modello di intelligenza artificiale del servizio meteo tedesco. È una corsa sola, senza scenari: dice cosa prevede, non quanto è incerto. Se sta dentro gli spaghi di ICON i due modelli sono d'accordo.</p>
     <p class="note" id="relNote"></p>
   </section>
+  <a class="card ver" href="verifiche.html" style="padding:8px 16px"><span>Chi ci prende?<small>Previsioni e pioggia caduta a confronto, zona per zona</small></span><u aria-hidden="true">›</u></a>
 </main>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetH">
   <header><h2 id="sheetH"></h2><button type="button" class="x" id="sheetX" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>

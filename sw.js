@@ -7,11 +7,11 @@ self.addEventListener('fetch',e=>{
   const r=e.request,u=new URL(r.url);
   if(r.method!=='GET')return;
   if(r.mode==='navigate'&&u.origin===location.origin){
-    const key=u.pathname.endsWith('/regimi.html')?'./regimi.html':'./';      // una copia per ogni pagina
-    const net=fetch(u.href,{cache:'no-cache'}).then(async x=>{if(x.ok)await (await caches.open(C)).put(key,x.clone());return x});
+    const key=(u.pathname.match(/\/(regimi|verifiche)\.html$/)||[])[1];const pag=key?`./${key}.html`:'./';      // una copia per ogni pagina
+    const net=fetch(u.href,{cache:'no-cache'}).then(async x=>{if(x.ok)await (await caches.open(C)).put(pag,x.clone());return x});
     e.waitUntil(net.catch(()=>{}));
     e.respondWith((async()=>{
-      const old=await caches.match(key,{cacheName:C});
+      const old=await caches.match(pag,{cacheName:C});
       if(!old)return net;
       const late=new Promise(ok=>setTimeout(ok,4000));
       const x=await Promise.race([net.catch(()=>null),late]);
