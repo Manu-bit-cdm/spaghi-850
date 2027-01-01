@@ -8,6 +8,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          B=https://www.meteoproject.it/ftp/stazioni/modotto
           A="spaghi-850 (github.com/Manu-bit-cdm/spaghi-850)"
-          for m in 12-2026 01-2027; do echo "=== $m"; curl -sS -m 30 -A "$A" -w '\n%{http_code} %{content_type}\n' "$B/csvnoaa.php?mesi=$m"; sleep 10; done
+          g(){ echo "=== $1"; curl -sS -L -m 30 -A "$A" -w '\n%{http_code} %{url_effective}\n' -o p.html "$1" || true; }
+          g https://www.meteoproject.it/; tr '>' '\n' < p.html | grep -iE 'modotto|moruzzo|stazioni' | cut -c1-250 | sort -u | head -40; sleep 10
+          g https://www.meteoproject.it/ftp/stazioni/; head -c 1500 p.html; sleep 10
+          g https://www.meteonetwork.eu/robots.txt; head -c 2500 p.html
+          g https://www.meteonetwork.eu/en/weather-station/fvg105-meteorological-station/archive; wc -c p.html; grep -iE 'ajax|fetch\(|axios|\.post|\.get\(|url:|wire:|csrf|<form' p.html | cut -c1-250 | head -40
