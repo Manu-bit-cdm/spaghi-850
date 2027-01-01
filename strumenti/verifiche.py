@@ -18,6 +18,8 @@ CORSE = {'d2': 'dwd_icon_d2_native', 'ch2': 'meteoswiss_icon_ch2', 'eu': 'dwd_ic
 MEDIE = {'wn2': ('google_weathernext2_ensemble_mean', 'google_weathernext2_ensemble'),
          'wn3': ('google_weathernext3_ensemble_mean', 'google_weathernext3_ensemble_mean')}
 SOGLIA = 5
+PAUSA = 10          # ore asciutte che separano due perturbazioni
+ASCIUTTO = .1       # mm medi sulle stazioni in un'ora: sotto, in regione non piove davvero
 
 def prendi(url, testo=False):
     err = None
@@ -66,10 +68,48 @@ def totale(risposta, giorno):
         out[cod] = round(sum(v), 1)
     return out
 
+def ritmo(risposta, giorno):
+    """Pioggia media sulle stazioni, ora per ora, nelle 24 ore UTC del giorno (corsa D2 dello stesso giorno)."""
+    if not isinstance(risposta, list) or len(risposta) != len(STAZ):
+        return None
+    t0 = datetime.fromisoformat(giorno)
+    ore = [(t0 + timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M') for h in range(1, 25)]
+    v = []
+    for r in risposta:
+        d = dict(zip(r['hourly']['time'], r['hourly']['precipitation']))
+        v.append([d.get(o) for o in ore])
+    return None if any(x is None for r in v for x in r) else [round(sum(c) / len(c), 2) for c in zip(*v)]
+
+def stacchi(giorni, ore, adesso=None):
+    """Giorni (consecutivi) in cui comincia una perturbazione nuova: prima c'è stata una pausa di almeno PAUSA ore.
+    I totali misurati sono giornalieri, quindi si taglia alla mezzanotte UTC che lascia meno pioggia dalla parte sbagliata."""
+    if len(giorni) < 2 or any(g not in ore for g in giorni):
+        return []
+    r = [x for g in giorni for x in ore[g]][:adesso]
+    out, i = [], 0
+    while i < len(r):
+        if r[i] >= ASCIUTTO:
+            i += 1
+            continue
+        j = i
+        while j < len(r) and r[j] < ASCIUTTO:
+            j += 1
+        if j - i >= PAUSA and j == len(r):
+            # pausa che dura ancora adesso: la perturbazione di ieri è chiusa, se oggi non è piovuto quasi niente
+            if adesso and sum(r[24 * (len(giorni) - 1):]) < 1:
+                out.append(giorni[-1])
+        elif j - i >= PAUSA and sum(r[:i]) >= 1 and sum(r[j:]) >= 1:
+            def fuori(k):               # pioggia fra il taglio e la pausa
+                return sum(r[k:i]) if k < i else sum(r[j:k])
+            k = min(range(24, 24 * len(giorni), 24), key=fuori)
+            out.append(giorni[k // 24])
+        i = j
+    return sorted(set(out))
+
 def main(file):
     file = pathlib.Path(file)
     D = json.loads(file.read_text()) if file.exists() else {}
-    P, V = D.get('pioggia', {}), D.get('prev', {})
+    P, V, O = D.get('pioggia', {}), D.get('prev', {}), D.get('ore', {})
     ora = datetime.now(timezone.utc)
     iso = lambda d: d.strftime('%Y-%m-%d')
     oggi, domani = iso(ora), iso(ora + timedelta(days=1))
@@ -110,12 +150,31 @@ def main(file):
                     V.setdefault(g, {})[nome] = t
         print(g, sorted(V.get(g, {})))
 
+    # a che ore è piovuto: serve a separare due perturbazioni in giorni vicini
+    for g in [oggi] + [g for g in giorni[2:] if g not in O]:
+        h = ritmo(prendi(f'https://single-runs-api.open-meteo.com/v1/forecast?{punti()}&hourly=precipitation&models={CORSE["d2"]}'
+                         f'&run={g}T00:00&forecast_hours=25&timezone=GMT'), g)
+        if h:
+            O[g] = h
+    def evento(g):                      # stessa regola della pagina
+        v = [mm for c, mm in P.get(g, {}).items() if STAZ.get(c, [0] * 5)[4] != 'mia']
+        return bool(v) and sum(x >= SOGLIA for x in v) / len(v) >= .1
+    S, fila = set(), []
+    for g in sorted(x for x in P if x < oggi and evento(x)) + [None]:
+        if fila and (g is None or iso(datetime.fromisoformat(fila[-1]) + timedelta(days=1)) != g):
+            aperta = iso(datetime.fromisoformat(fila[-1]) + timedelta(days=1)) == oggi
+            S.update(stacchi(fila + [oggi] * aperta, O, 24 * len(fila) + ora.hour if aperta else None))
+            fila = []
+        fila.append(g)
+    print('perturbazioni nuove da:', sorted(S))
+
     finiti = [g for g in P if g < oggi]
     if not finiti:
         sys.exit('Nessun dato di pioggia: non salvo niente')
     out = {'aggiornato': ora.strftime('%Y-%m-%dT%H:%MZ'), 'ultimo': max(finiti),
            'stazioni': {c: {'n': s[0], 'lat': s[1], 'lon': s[2], 'q': s[3], 'z': s[4]} for c, s in STAZ.items()},
            'pioggia': {g: P[g] for g in sorted(P) if g < oggi and bagnato(g)},
+           'ore': {g: O[g] for g in sorted(O) if g >= oggi or bagnato(g)}, 'stacchi': sorted(S),
            'prev': {g: V[g] for g in sorted(V) if g >= oggi or bagnato(g)}}
     file.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
 
