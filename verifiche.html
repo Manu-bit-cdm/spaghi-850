@@ -33,7 +33,7 @@ select,input{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 .day input{text-align:right;font-family:'Chivo Mono',monospace}.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .win[aria-pressed=true] span:first-child{color:var(--txt);font-weight:600}
 .win{width:100%;display:grid;grid-template-columns:6.8rem 1fr auto;gap:10px;align-items:baseline;min-height:48px;padding:12px 0;border-top:1px solid var(--line);text-align:left}
-.win:first-of-type{margin-top:8px}.win b{color:var(--txt);font-weight:600;white-space:nowrap}.win span:last-child{font-family:'Chivo Mono',monospace;color:var(--txt)}
+.win.hd{min-height:0;padding:14px 0 6px;border:0;font-size:.76rem;color:var(--mut)}.win.hd span:last-child{font-family:inherit;color:inherit}.mut b{color:var(--txt);font-weight:600}.win b{color:var(--txt);font-weight:600;white-space:nowrap}.win span:last-child{font-family:'Chivo Mono',monospace;color:var(--txt)}
 .warn{border-left:3px solid #f2c14e;padding-left:10px;font-size:.84rem;color:var(--mut);margin:10px 0 4px}
 ol{list-style:none;padding:0;margin-top:6px}
 li{padding:10px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
@@ -56,7 +56,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <h1>Chi ci prende?</h1><p>La pioggia caduta a ogni peggioramento, contro quella prevista il giorno prima.</p></header>
 <main>
 <p class="card" id="msg" role="status">Carico le verifiche…</p>
-<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut">Errore medio su tutti i passaggi conclusi. Tocca una zona per i dettagli.</p><div id="wins"></div></section>
+<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut"><b>Errore:</b> di quanto sbaglia in media la pioggia, in più o in meno. Esempio: ±15% vuol dire che su 20 mm caduti sbaglia di 3.</p><div class="key"><span><i style="background:#4ade80"></i>fino al 20%</span><span><i style="background:#f2c14e"></i>21–40%</span><span><i style="background:#f0625a"></i>oltre il 40%</span></div><div class="win hd" aria-hidden="true"><span>Zona</span><span>Modello</span><span>Errore</span></div><div id="wins"></div><p class="mut" style="margin-top:6px">Media di tutti i passaggi conclusi. Tocca una zona per i dettagli.</p></section>
 <section class="card pick" id="pick" hidden><label for="sel">Zona o stazione</label><select id="sel"></select>
 <button class="btn ghost" id="addB" aria-expanded="false">+ Aggiungi una stazione Davis</button>
 <div id="add" hidden><label for="q">Dove si trova?</label><input id="q" type="search" autocomplete="off" placeholder="Per esempio Moruzzo"><div class="hits" id="hits" aria-live="polite"></div></div></section>
