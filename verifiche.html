@@ -33,7 +33,7 @@ select,input{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 .day input{text-align:right;font-family:'Chivo Mono',monospace}.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .win[aria-pressed=true] span:first-child{color:var(--txt);font-weight:600}
 .win{width:100%;display:grid;grid-template-columns:6.8rem 1fr auto;gap:10px;align-items:baseline;min-height:48px;padding:12px 0;border-top:1px solid var(--line);text-align:left}
-.win.hd{min-height:0;padding:14px 0 6px;border:0;font-size:.76rem;color:var(--mut)}.win.hd span:last-child{font-family:inherit;color:inherit}.mut b{color:var(--txt);font-weight:600}.win b{color:var(--txt);font-weight:600;white-space:nowrap}.win span:last-child{font-family:'Chivo Mono',monospace;color:var(--txt)}
+.win.hd{min-height:0;padding:14px 0 6px;border:0;font-size:.76rem;color:var(--mut)}.mut b{color:var(--txt);font-weight:600}.win b{color:var(--txt);font-weight:600;white-space:nowrap}.win span:last-child{text-align:right}.due small{display:block;font-family:Sora,sans-serif}.due .n{text-align:right}@media(max-width:374px){.win{grid-template-columns:5.2rem 1fr auto;gap:8px;font-size:.82rem}}em{font-style:normal;font-weight:600;font-family:Sora,sans-serif}.win small{display:block;font-size:.74rem;color:var(--mut);font-weight:300}
 .warn{border-left:3px solid #f2c14e;padding-left:10px;font-size:.84rem;color:var(--mut);margin:10px 0 4px}
 ol{list-style:none;padding:0;margin-top:6px}
 li{padding:10px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
@@ -46,7 +46,6 @@ li .bar i{background:var(--c,var(--rain))}
 .pass{padding:4px 16px}.pass[open]{padding-bottom:16px}.pass summary{justify-content:space-between;gap:10px;list-style:none;min-height:52px}.pass summary::-webkit-details-marker{display:none}.pass summary span{font-size:.8rem;font-weight:400;color:var(--mut);text-align:right}.pass summary b{font-family:'Chivo Mono',monospace;font-weight:400}.pass summary h2::after{content:' ▾';color:var(--mut);font-weight:400}.pass[open] summary h2::after{content:' ▴'}.pass[open] summary span{display:none}
 .sum{font-size:1.02rem;line-height:1.5;padding:2px 2px 4px}.sum b{font-weight:600}
 .mmd{font-size:.78rem;color:var(--mut);margin-top:6px}.mmd b{color:var(--txt);font-weight:400}
-.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--mut);margin-top:8px}.key span{display:flex;align-items:center;gap:6px}.key i{width:14px;height:8px;border-radius:4px}
 li.out{opacity:.72}li.out .bar i{background:#61738f}
 .ev{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:2px}
 .zone{margin-top:14px}.zone .got{font-size:.84rem;color:var(--mut)}.zone .got b{color:var(--txt);font-weight:600}
@@ -56,11 +55,11 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 [hidden]{display:none!important}
 </style></head><body>
 <header><a class="back" href="./" onclick="if(history.length>1&&document.referrer.startsWith(new URL('./',location.href).href)){history.back();return false}">‹ Spaghi e verifiche</a>
-<h1>Chi ci prende?</h1><p>La pioggia caduta a ogni peggioramento, contro quella prevista il giorno prima.</p></header>
+<h1>Chi ci prende?</h1><p>Pioggia caduta contro quella prevista il giorno prima (corsa 00z).</p></header>
 <main>
 <p class="card" id="msg" role="status">Carico le verifiche…</p>
 <p class="sum" id="sum" hidden></p>
-<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut"><b>Errore:</b> di quanto sbaglia in media la pioggia, in più o in meno. Esempio: ±15% vuol dire che su 20 mm caduti sbaglia di 3.</p><div class="key"><span><i style="background:#4ade80"></i>fino al 20%</span><span><i style="background:#f2c14e"></i>21–40%</span><span><i style="background:#f0625a"></i>oltre il 40%</span></div><div class="win hd" aria-hidden="true"><span>Zona</span><span>Modello</span><span>Errore</span></div><div id="wins"></div><p class="mut" style="margin-top:6px"><b>Quale previsione conta:</b> una sola corsa per modello, quella delle 00 UTC del giorno prima della pioggia. Uguale per tutti.</p><p class="mut" style="margin-top:6px">Media di tutti i passaggi conclusi. Tocca una zona per i dettagli.</p></section>
+<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><div class="win hd" aria-hidden="true"><span>Zona</span><span>Modello</span><span>Giudizio</span></div><div id="wins"></div><p class="mut" style="margin-top:6px">Media di tutti i passaggi conclusi. Tocca una zona per i dettagli.</p></section>
 <section class="card pick" id="pick" hidden><label for="sel">Zona o stazione</label><select id="sel"></select>
 <button class="btn ghost" id="addB" aria-expanded="false">+ Aggiungi una stazione Davis</button>
 <div id="add" hidden><label for="q">Dove si trova?</label><input id="q" type="search" autocomplete="off" placeholder="Per esempio Moruzzo"><div class="hits" id="hits" aria-live="polite"></div></div></section>
@@ -69,10 +68,10 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <h2 id="evh" style="margin:6px 2px -4px" hidden>I singoli passaggi</h2>
 <div id="evs" style="display:grid;gap:14px"></div>
 <details class="card note" id="how" hidden><summary>Come si fanno i conti</summary>
-<p><b>Previsione.</b> Per ogni giorno di pioggia vale quello che ogni modello diceva il giorno prima, con la corsa delle 00 UTC. È uguale per tutti e nessuno può correggersi a pioggia iniziata. Se piove più giorni di fila, si sommano.</p>
+<p><b>Previsione.</b> Per ogni giorno di pioggia conta una sola corsa per modello: quella delle 00 UTC (00z) del giorno prima, non l’ultima uscita. È uguale per tutti e nessuno può correggersi a pioggia iniziata. Se piove più giorni di fila, si sommano.</p>
 <p><b>Peggioramento.</b> I giorni consecutivi in cui almeno una stazione su dieci ha fatto 5 mm o più. Due perturbazioni vicine restano separate se in mezzo ci sono almeno 10 ore asciutte. Il taglio cade a mezzanotte, perché i dati ARPA sono giornalieri. Finché non è finito, il conto è provvisorio e non entra in classifica.</p>
 <p><b>Zone.</b> Prealpi: a ovest del Tagliamento (da Maniago a Claut) e a est (da Gemona alle Valli del Natisone, con Musi e Uccea). Alpi: a ovest la Carnia, a est Val Resia, Canal del Ferro, Valcanale e Tarvisiano. Fagagna e San Daniele stanno con la pianura.</p>
-<p><b>Errore.</b> È la distanza tra pioggia prevista e caduta, in percentuale di quella caduta: in più o in meno pesa allo stesso modo. Contano solo le stazioni con almeno 5 mm. Nelle zone, lo scarto medio in mm conta allo stesso modo la pioggia in più e quella in meno, altrimenti si cancellerebbero. Colore: verde fino al 20%, giallo fino al 40%, rosso oltre. Per una zona è la media delle sue stazioni.</p>
+<p><b>Errore.</b> È la distanza tra pioggia prevista e caduta, in percentuale di quella caduta: in più o in meno pesa allo stesso modo. Esempio: 15% vuol dire che su 20 mm caduti sbaglia di 3. Contano solo le stazioni con almeno 5 mm. Nelle zone, lo scarto medio in mm conta allo stesso modo la pioggia in più e quella in meno, altrimenti si cancellerebbero. Giudizio: buono (verde) fino al 20%, così così (giallo) fino al 40%, scarso (rosso) oltre. Per una zona è la media delle sue stazioni.</p>
 <p><b>Sottostima e sovrastima.</b> Sottostima: in media il modello ha previsto meno pioggia di quella caduta. Sovrastima: ne ha prevista di più. Equilibrato: gli errori in più e in meno si compensano, con uno scarto sotto il 5%.</p>
 <p><b>Classifica.</b> È la media di tutti i peggioramenti dal 31 dicembre 2026 in poi. Ognuno pesa uguale e a Capodanno non si azzera.</p>
 <p><b>Stazioni ARPA.</b> La pioggia arriva da sola ogni giorno, verso le 12:30. Il giorno ARPA va dalle 00 alle 24 UTC, cioè dall’una all’una in inverno: con una Davis, che conta da mezzanotte, può esserci una piccola differenza.</p>
@@ -93,6 +92,7 @@ const MIN=5, BASTANO=5, CASA='JALMICCO';
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const n1=v=>v.toFixed(1).replace('.',','), avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
 const voto=e=>{const r=Math.round(Math.abs(e));return r<=20?'#4ade80':r<=40?'#f2c14e':'#f0625a'};   // colore secondo l'errore, non la posizione
+const dire=e=>{const r=Math.round(Math.abs(e));return r<=20?'buono':r<=40?'così così':'scarso'};
 const pc=v=>{const r=Math.round(v);return r===0?'0%':(r>0?'+':'−')+Math.abs(r)+'%'};
 const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 const giorno=(g,a)=>{const [y,m,d]=g.split('-');return `${+d} ${MESI[m-1]}${a?' '+y:''}`};
@@ -141,8 +141,8 @@ function conti(ids,evs){                    // errore medio: prima tra le stazio
 const scarto=d=>`<p class="mmd">Caduti ${Math.abs(d)<.05?'quanto previsto':`<b>${n1(Math.abs(d))} mm in ${d>0?'più':'meno'}</b> del previsto`}</p>`;
 // in una zona i più e i meno si cancellerebbero: scarto medio senza segno, e in quante stazioni è piovuto più del previsto
 const scartoZona=x=>`<p class="mmd">Scarto medio <b>${n1(x.mm)} mm</b>. Più pioggia del previsto in <b>${x.piu} stazioni su ${x.di}</b></p>`;
-const righe=(r,n,num)=>{const mx=Math.max(50,...r.map(x=>x.err));return r.map((x,i)=>`<li class="${i?'':'first'}"><div class="r"><span>${num?i+1+'. ':''}${M[x.m]} <small>${
-  Math.abs(x.bias)<5?'equilibrato':x.bias<0?'↓ sottostima':'↑ sovrastima'}${x.n<n?` · ${x.n} ${x.n===1?'prova':'prove'}`:''}</small></span><span class="n"><small>errore</small> ${Math.round(x.err)}%</span></div><div class="bar"><i style="width:${x.err/mx*100}%;--c:${voto(x.err)}"></i></div>${num?'':scartoZona(x)}</li>`).join('')};
+const righe=(r,n,num)=>{const mx=Math.max(50,...r.map(x=>x.err));return r.map((x,i)=>`<li class="${i?'':'first'}"><div class="r due"><span>${num?i+1+'. ':''}${M[x.m]} <small>${
+  Math.abs(x.bias)<5?'equilibrato':x.bias<0?'↓ sottostima':'↑ sovrastima'}${x.n<n?` · ${x.n} ${x.n===1?'prova':'prove'}`:''}</small></span><span class="n"><em style="color:${voto(x.err)}">${dire(x.err)}</em> <small>errore ${Math.round(x.err)}%</small></span></div><div class="bar"><i style="width:${x.err/mx*100}%;--c:${voto(x.err)}"></i></div>${num?'':scartoZona(x)}</li>`).join('')};
 const titolo=ev=>ev.length===1?giorno(ev[0],1):ev[0].slice(0,7)===ev.at(-1).slice(0,7)?`${+ev[0].slice(8)}–${giorno(ev.at(-1),1)}`:`${giorno(ev[0])} – ${giorno(ev.at(-1),1)}`;
 const corsa=ev=>`<p class="mut">Previsione: ${ev.length===1?`corsa delle 00 UTC del ${giorno(dopo(ev[0],-1))}`:`per ogni giorno la corsa delle 00 UTC del giorno prima (dal ${giorno(dopo(ev[0],-1))} al ${giorno(dopo(ev.at(-1),-1))})`}.</p>`;
 const inCorso=ev=>ev.at(-1)===D.ultimo&&!nuova(dopo(D.ultimo));
@@ -152,7 +152,7 @@ function disegna(){
   const ids=gruppo(sel), zona=sel==='fvg'||!!Z[sel], chi=sel==='fvg'?'tutto il FVG':Z[sel]?.toLowerCase();
   const finiti=E.filter(ev=>!inCorso(ev)), corso=finiti.length<E.length;
   $('wins').innerHTML=Object.keys(Z).map(z=>{const b=conti(gruppo(z),finiti).r[0];
-    return `<button class="win" data-z="${z}" aria-pressed="${z===sel}"><span>${Z[z]}</span><b>${b?M[b.m]:'in attesa'}</b><span${b?` style="color:${voto(b.err)}"`:''}>${b?'±'+Math.round(b.err)+'%':''}</span></button>`}).join('');
+    return `<button class="win" data-z="${z}" aria-pressed="${z===sel}"><span>${Z[z]}</span><b>${b?M[b.m]:'in attesa'}</b><span>${b?`<em style="color:${voto(b.err)}">${dire(b.err)}</em><small>errore ${Math.round(b.err)}%</small>`:''}</span></button>`}).join('');
   const arpa=Object.keys(D.stazioni).filter(c=>D.stazioni[c].z!=='mia'&&Object.values(D.pioggia).some(p=>p[c]!=null)), op=(v,t)=>`<option value="${v}"${v===sel?' selected':''}>${esc(t)}</option>`;
   const per=(a,f)=>a.sort((x,y)=>nome(x).localeCompare(nome(y),'it')).map(f).join('');
   $('sel').innerHTML=`<optgroup label="Zone">${op('fvg','Tutto il FVG')}${Object.keys(Z).map(z=>op(z,Z[z])).join('')}</optgroup>
@@ -169,7 +169,7 @@ function disegna(){
   $('rw').innerHTML=c.n&&c.n<BASTANO?`<p class="warn">${c.n===1?'Un solo peggioramento: è':'Solo '+c.n+' peggioramenti: è ancora'} un indizio, non una classifica vera.</p>`:'';
   $('rl').innerHTML=righe(c.r,c.n,true)+(c.n?['wn2','wn3'].filter(m=>!c.r.some(x=>x.m===m)).map(m=>`<li class="out"><div class="r"><span>${M[m]} <small>di Google</small></span><small>in arrivo</small></div></li>`).join(''):'');
   let prima=true;
-  const scheda=(tit,m,err,corpo)=>{const o=prima;prima=false;return `<details class="card pass"${o?' open':''}><summary><h2>${tit}</h2><span>${m?`${M[m]} <b style="color:${voto(err)}">${Math.round(Math.abs(err))}%</b>`:''}</span></summary>${corpo}</details>`};
+  const scheda=(tit,m,err,corpo)=>{const o=prima&&(!zona||E.length>1);prima=false;return `<details class="card pass"${o?' open':''}><summary><h2>${tit}</h2><span>${m?`${M[m]} <b style="color:${voto(err)}">${Math.round(Math.abs(err))}%</b>`:''}</span></summary>${corpo}</details>`};
   $('evs').innerHTML=E.map(ev=>{
     const nota=inCorso(ev)?`<p class="mut"><b>In corso.</b> Conto provvisorio: entra in classifica quando il peggioramento è finito.</p>`:'';
     if(zona){
