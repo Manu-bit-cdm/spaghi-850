@@ -60,7 +60,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <main>
 <p class="card" id="msg" role="status">Carico le verifiche…</p>
 <p class="sum" id="sum" hidden></p>
-<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut"><b>Errore:</b> di quanto sbaglia in media la pioggia, in più o in meno. Esempio: ±15% vuol dire che su 20 mm caduti sbaglia di 3.</p><div class="key"><span><i style="background:#4ade80"></i>fino al 20%</span><span><i style="background:#f2c14e"></i>21–40%</span><span><i style="background:#f0625a"></i>oltre il 40%</span></div><div class="win hd" aria-hidden="true"><span>Zona</span><span>Modello</span><span>Errore</span></div><div id="wins"></div><p class="mut" style="margin-top:6px">Media di tutti i passaggi conclusi. Tocca una zona per i dettagli.</p></section>
+<section class="card" id="best" hidden><h2>Il migliore, zona per zona</h2><p class="mut"><b>Errore:</b> di quanto sbaglia in media la pioggia, in più o in meno. Esempio: ±15% vuol dire che su 20 mm caduti sbaglia di 3.</p><div class="key"><span><i style="background:#4ade80"></i>fino al 20%</span><span><i style="background:#f2c14e"></i>21–40%</span><span><i style="background:#f0625a"></i>oltre il 40%</span></div><div class="win hd" aria-hidden="true"><span>Zona</span><span>Modello</span><span>Errore</span></div><div id="wins"></div><p class="mut" style="margin-top:6px"><b>Quale previsione conta:</b> una sola corsa per modello, quella delle 00 UTC del giorno prima della pioggia. Uguale per tutti.</p><p class="mut" style="margin-top:6px">Media di tutti i passaggi conclusi. Tocca una zona per i dettagli.</p></section>
 <section class="card pick" id="pick" hidden><label for="sel">Zona o stazione</label><select id="sel"></select>
 <button class="btn ghost" id="addB" aria-expanded="false">+ Aggiungi una stazione Davis</button>
 <div id="add" hidden><label for="q">Dove si trova?</label><input id="q" type="search" autocomplete="off" placeholder="Per esempio Moruzzo"><div class="hits" id="hits" aria-live="polite"></div></div></section>
@@ -144,6 +144,7 @@ const scartoZona=x=>`<p class="mmd">Scarto medio <b>${n1(x.mm)} mm</b>. Più pio
 const righe=(r,n,num)=>{const mx=Math.max(50,...r.map(x=>x.err));return r.map((x,i)=>`<li class="${i?'':'first'}"><div class="r"><span>${num?i+1+'. ':''}${M[x.m]} <small>${
   Math.abs(x.bias)<5?'equilibrato':x.bias<0?'↓ sottostima':'↑ sovrastima'}${x.n<n?` · ${x.n} ${x.n===1?'prova':'prove'}`:''}</small></span><span class="n"><small>errore</small> ${Math.round(x.err)}%</span></div><div class="bar"><i style="width:${x.err/mx*100}%;--c:${voto(x.err)}"></i></div>${num?'':scartoZona(x)}</li>`).join('')};
 const titolo=ev=>ev.length===1?giorno(ev[0],1):ev[0].slice(0,7)===ev.at(-1).slice(0,7)?`${+ev[0].slice(8)}–${giorno(ev.at(-1),1)}`:`${giorno(ev[0])} – ${giorno(ev.at(-1),1)}`;
+const corsa=ev=>`<p class="mut">Previsione: ${ev.length===1?`corsa delle 00 UTC del ${giorno(dopo(ev[0],-1))}`:`per ogni giorno la corsa delle 00 UTC del giorno prima (dal ${giorno(dopo(ev[0],-1))} al ${giorno(dopo(ev.at(-1),-1))})`}.</p>`;
 const inCorso=ev=>ev.at(-1)===D.ultimo&&!nuova(dopo(D.ultimo));
 
 function disegna(){
@@ -174,11 +175,11 @@ function disegna(){
     if(zona){
       const k=conti(ids,[ev]);if(!k.n)return '';
       const mm=ids.map(i=>[i,prova(i,ev)?.mm]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
-      return scheda(titolo(ev),k.r[0].m,k.r[0].err,`${nota}<p class="mut">Da ${n1(mm.at(-1)[1])} mm (${esc(nome(mm.at(-1)[0]))}) a ${n1(mm[0][1])} mm (${esc(nome(mm[0][0]))}).</p><ol>${righe(k.r,1)}</ol>`);
+      return scheda(titolo(ev),k.r[0].m,k.r[0].err,`${nota}<p class="mut">Da ${n1(mm.at(-1)[1])} mm (${esc(nome(mm.at(-1)[0]))}) a ${n1(mm[0][1])} mm (${esc(nome(mm[0][0]))}).</p>${corsa(ev)}<ol>${righe(k.r,1)}</ol>`);
     }
     const o=prova(sel,ev);if(!o)return '';
     const l=Object.entries(o.prev).sort((a,b)=>Math.abs(a[1]-o.mm)-Math.abs(b[1]-o.mm)), mx=Math.max(o.mm,...l.map(x=>x[1]),1)*1.05;
-    return scheda(`${titolo(ev)}: ${n1(o.mm)} mm`,o.mm&&l[0]?.[0],l[0]?(l[0][1]-o.mm)/o.mm*100:0,`${nota}<p class="mut">La riga bianca è la pioggia caduta.${o.mm<MIN?' Sotto i 5 mm non conta per la classifica.':''}</p><ol>${
+    return scheda(`${titolo(ev)}: ${n1(o.mm)} mm`,o.mm&&l[0]?.[0],l[0]?(l[0][1]-o.mm)/o.mm*100:0,`${nota}<p class="mut">La riga bianca è la pioggia caduta.${o.mm<MIN?' Sotto i 5 mm non conta per la classifica.':''}</p>${corsa(ev)}<ol>${
       l.map(([m,v],i)=>`<li class="${i?'':'first'}"><div class="r"><span>${M[m]}</span><span class="n">${n1(v)} mm <small>${o.mm?pc((v-o.mm)/o.mm*100):''}</small></span></div><div class="bar"><i style="width:${v/mx*100}%;--c:${o.mm?voto((v-o.mm)/o.mm*100):'#61738f'}"></i><u style="left:${o.mm/mx*100}%"></u></div>${scarto(o.mm-v)}</li>`).join('')||'<li class="mut">Previsioni non disponibili.</li>'}</ol>`)}).join('');
   miaScheda();
   $('evh').hidden=!$('evs').innerHTML;
