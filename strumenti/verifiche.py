@@ -1,7 +1,8 @@
 """Pioggia caduta contro pioggia prevista il giorno prima, stazione per stazione (lo lancia .github/workflows/verifiche.yml).
 
 Uso: python strumenti/verifiche.py dati/verifiche.json
-- Pioggia: totali giornalieri ARPA FVG (CC BY 4.0), giorno 00-24 UTC; per le stazioni private, strumenti/davis.json.
+- Pioggia: totali giornalieri ARPA FVG (CC BY 4.0), giorno 00-24 UTC. Private (zona "mia", fuori dalle medie):
+  Modotto dal CSV mensile del suo sito, le altre da strumenti/davis.json.
 - Previsione del giorno G: la corsa delle 00 UTC del giorno G-1, uguale per tutti i modelli.
   WeatherNext non ha un archivio delle corse vecchie: se quel giorno non viene salvato, resta vuoto.
 I giorni asciutti (nessuna stazione con almeno 5 mm) vengono buttati via quando sono passati.
@@ -47,6 +48,27 @@ def pioggia(cod):
         if m:
             out[g] = float(m[1])
     return out
+
+def modotto(ora):
+    """{giorno: mm} dal report mensile di Modotto (giorno 00-24 ora italiana).
+    Il report si riempie a ore: un giorno vale solo se c'è già anche il giorno dopo."""
+    mesi = [ora] + [ora.replace(day=1) - timedelta(days=1)] * (ora.day <= 8)
+    out = {}
+    for i, m in enumerate(mesi):
+        if i:
+            time.sleep(10)              # lo chiede il robots.txt del sito
+        x = prendi(f'https://www.meteoproject.it/ftp/stazioni/modotto/csvnoaa.php?mesi={m:%m-%Y}', True) or ''
+        righe = [r.strip().split(';') for r in x.splitlines()]
+        col = righe[0].index('Pioggia') if righe and 'Pioggia' in righe[0] else None
+        for r in righe[1:] if col is not None else []:
+            if len(r) > col and re.fullmatch(r'\d\d', r[0]) and re.fullmatch(r'\d+(\.\d+)?', r[col]):
+                out[f'{m:%Y-%m}-{r[0]}'] = float(r[col])
+    dopo = lambda g: (datetime.fromisoformat(g) + timedelta(days=1)).strftime('%Y-%m-%d')
+    return {g: mm for g, mm in out.items() if dopo(g) in out}
+
+def vicina(cod, tra):
+    a = STAZ[cod]
+    return min(tra, key=lambda c: ((STAZ[c][1] - a[1]) * 111) ** 2 + ((STAZ[c][2] - a[2]) * 77) ** 2)
 
 def punti():
     v = list(STAZ.values())
@@ -124,6 +146,11 @@ def main(file):
     for cod, gg in DAVIS.items():
         for g, mm in gg.items():
             P.setdefault(g, {})[cod] = mm
+    mod = modotto(ora)
+    print('Modotto:', {g: mod[g] for g in sorted(mod)[-7:]} or 'senza dati')
+    for g, mm in mod.items():
+        if g in P:                      # solo giorni che ha anche ARPA
+            P[g]['MODOTTO'] = mm
     bagnato = lambda g: max(P.get(g, {}).values(), default=0) >= SOGLIA
 
     # previsioni: domani, oggi e i giorni piovosi appena passati a cui manca qualcosa
@@ -148,6 +175,10 @@ def main(file):
                                   f'&start_date={oggi}&end_date={iso(ora + timedelta(days=2))}&timezone=GMT'), g)
                 if t:
                     V.setdefault(g, {})[nome] = t
+        for nome in MEDIE:              # stazione aggiunta dopo: la corsa vecchia non si recupera, vale la stazione più vicina
+            t = V.get(g, {}).get(nome)
+            for c in STAZ.keys() - t.keys() if t else ():
+                t[c] = t[vicina(c, t.keys() & STAZ.keys())]
         print(g, sorted(V.get(g, {})))
 
     # a che ore è piovuto: serve a separare due perturbazioni in giorni vicini
