@@ -5,7 +5,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Chi ci prende">
-<title>Chi ci prende? · Spaghi meteo</title>
+<link rel="apple-touch-icon" href="icona-verifiche.png"><link rel="icon" href="icona-verifiche.png">
+<title>Chi ci prende? · Spaghi e verifiche</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Chivo+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,7 +50,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 [hidden]{display:none!important}
 </style></head><body>
-<header><a class="back" href="./">‹ Spaghi meteo</a>
+<header><a class="back" href="./">‹ Spaghi e verifiche</a>
 <h1>Chi ci prende?</h1><p>La pioggia caduta a ogni peggioramento, contro quella prevista il giorno prima.</p></header>
 <main>
 <p class="card" id="msg" role="status">Carico le verifiche…</p>
@@ -67,7 +68,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <p><b>Stazioni ARPA.</b> La pioggia arriva da sola ogni giorno, verso le 12:30. Il giorno ARPA va dalle 00 alle 24 UTC, cioè dall’una all’una in inverno: con una Davis, che conta da mezzanotte, può esserci una piccola differenza.</p>
 <p><b>Stazioni Davis.</b> I mm che scrivi restano su questo telefono. Se non apri la pagina per un po’, il telefono può cancellarli: conviene tenerne una copia.</p>
 <p><button class="btn ghost" id="copy">Copia i miei dati</button></p>
-<p><b>Attenzione.</b> Un pluviometro è un punto, un modello una casella larga da 2 a 25 km. Servono almeno cinque peggioramenti per fidarsi un po’. WeatherNext entra dal 2 gennaio 2027, perché prima non veniva salvato.</p>
+<p><b>Attenzione.</b> Un pluviometro è un punto, un modello una casella larga da 2 a 25 km. Servono almeno cinque peggioramenti per fidarsi un po’. I due WeatherNext di Google entrano col primo peggioramento dal 2 gennaio 2027: prima le loro previsioni non venivano salvate.</p>
 <p><b>Fonti.</b> Pioggia: <a href="https://www.meteo.fvg.it/">ARPA FVG – OSMER</a>, dati non validati, CC BY 4.0. Previsioni: <a href="https://open-meteo.com/">Open-Meteo</a>. Jalmicco: stazione di Manuel Colitti.</p>
 </details>
 </main>
@@ -144,7 +145,7 @@ function disegna(){
   $('rs').textContent=c.n?`Errore medio su ${c.n===1?'1 peggioramento':c.n+' peggioramenti'}${zona?`, ${c.staz} stazioni`:''}. Più corta è la barra, meglio è.`
     :mia(sel)?'Ancora niente da confrontare: scrivi qui sopra la pioggia caduta.':'Ancora nessun peggioramento con almeno 5 mm.';
   $('rw').innerHTML=c.n&&c.n<BASTANO?`<p class="warn">${c.n===1?'Un solo peggioramento: è':'Solo '+c.n+' peggioramenti: è ancora'} un indizio, non una classifica vera.</p>`:'';
-  $('rl').innerHTML=righe(c.r,c.n,true);
+  $('rl').innerHTML=righe(c.r,c.n,true)+(c.n?['wn2','wn3'].filter(m=>!c.r.some(x=>x.m===m)).map(m=>`<li class="out"><div class="r"><span>${M[m]} <small>di Google</small></span><small>in arrivo</small></div></li>`).join(''):'');
   $('evs').innerHTML=E.map(ev=>{
     const nota=inCorso(ev)?`<p class="mut">Conto provvisorio: se piove ancora, il giorno dopo si aggiunge.</p>`:'';
     if(zona){

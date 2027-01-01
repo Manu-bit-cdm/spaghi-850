@@ -8,7 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Spaghi">
-<title>Spaghi meteo · Jalmicco</title>
+<link rel="apple-touch-icon" href="icona-spaghi.png"><link rel="icon" href="icona-spaghi.png">
+<title>Spaghi e verifiche · Jalmicco</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Chivo+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -23,7 +24,7 @@ body{background:var(--bg);color:var(--txt);font-family:'Sora',sans-serif;font-we
   padding:env(safe-area-inset-top) 0 calc(32px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:12px;padding:16px 18px 12px;max-width:1150px;margin:0 auto}
 h1{font-size:1.05rem;font-weight:600;min-width:0;overflow-wrap:anywhere}
-h1 span{color:var(--mut);font-weight:300}
+h1 span{display:block;font-size:.82rem;color:var(--mut);font-weight:300}
 .status{display:flex;align-items:center;gap:7px;font-size:.75rem;color:var(--mut);margin-left:auto;text-align:right;max-width:55%}
 .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#4ade80}
 .dot.err{background:#ef4444}.dot.wait{background:#f2c14e}
@@ -181,7 +182,7 @@ footer a{color:var(--rain)}
 </head>
 <body>
 <header>
-  <h1>Spaghi meteo <span id="where">· Jalmicco</span></h1>
+  <h1>Spaghi e verifiche <span id="where">Jalmicco</span></h1>
   <div class="status"><div class="dot wait" id="dot"></div><span id="updated">carico…</span></div>
 </header>
 <main id="main">
@@ -892,7 +893,7 @@ function marks(){
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.q?(b.dataset.q==='2')===(Q2||!!MODELS[M].two):b.dataset.m===M||b.dataset.v===V)));
   $('lev').hidden=V==='p';$('lev').firstChild.disabled=!!MODELS[M].two;      // ICON ha solo i 2 metri
   $('modelName').textContent=MODELS[M].name;$('iModel').dataset.i=M;$('iModel').setAttribute('aria-label','Informazioni su '+INFO[M].n);
-  $('where').textContent='· '+L.n;document.title='Spaghi meteo · '+L.n;
+  $('where').textContent=L.n;document.title='Spaghi e verifiche · '+L.n;
 }
 function runLine(m){
   const q=runs[m];$('run').hidden=!q;if(!q)return;
@@ -1150,7 +1151,7 @@ $('gps').onclick=()=>{
 };
 $('share').onclick=async()=>{
   const url=location.origin+(L===HOME?location.pathname:link(L));
-  try{if(navigator.share)return await navigator.share({title:'Spaghi meteo · '+L.n,url});await navigator.clipboard.writeText(url);tip('Link copiato.')}
+  try{if(navigator.share)return await navigator.share({title:'Spaghi e verifiche · '+L.n,url});await navigator.clipboard.writeText(url);tip('Link copiato.')}
   catch(e){if(e.name!=='AbortError')tip(url)}
 };
 chips();
