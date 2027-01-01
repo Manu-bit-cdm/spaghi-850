@@ -63,7 +63,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem}a{color:#8cc4ff}
 <div id="evs" style="display:grid;gap:14px"></div>
 <details class="card note" id="how" hidden><summary>Come si fanno i conti</summary>
 <p><b>Previsione.</b> Per ogni giorno di pioggia vale quello che ogni modello diceva il giorno prima, con la corsa delle 00 UTC. È uguale per tutti e nessuno può correggersi a pioggia iniziata. Se piove più giorni di fila, si sommano.</p>
-<p><b>Peggioramento.</b> I giorni consecutivi in cui almeno una stazione su dieci ha fatto 5 mm o più. Si ferma dopo un giorno più asciutto.</p>
+<p><b>Peggioramento.</b> I giorni consecutivi in cui almeno una stazione su dieci ha fatto 5 mm o più. È finito solo quando arriva un giorno più asciutto: fino ad allora il conto è provvisorio e non entra in classifica.</p>
 <p><b>Errore.</b> È la distanza tra pioggia prevista e caduta, in percentuale di quella caduta: in più o in meno pesa allo stesso modo. Contano solo le stazioni con almeno 5 mm. Per una zona è la media delle sue stazioni.</p>
 <p><b>Classifica.</b> È la media di tutti i peggioramenti dal 31 dicembre 2026 in poi. Ognuno pesa uguale e a Capodanno non si azzera.</p>
 <p><b>Stazioni ARPA.</b> La pioggia arriva da sola ogni giorno, verso le 12:30. Il giorno ARPA va dalle 00 alle 24 UTC, cioè dall’una all’una in inverno: con una Davis, che conta da mezzanotte, può esserci una piccola differenza.</p>
@@ -134,21 +134,22 @@ const inCorso=ev=>ev.at(-1)===D.ultimo;
 function disegna(){
   if(sel!=='fvg'&&!Z[sel]&&!mie[sel]&&!D.stazioni[sel])sel='fvg';
   const ids=gruppo(sel), zona=sel==='fvg'||!!Z[sel], chi=sel==='fvg'?'tutto il FVG':Z[sel]?.toLowerCase();
-  $('wins').innerHTML=Object.keys(Z).map(z=>{const b=conti(gruppo(z),E).r[0];
-    return `<button class="win" data-z="${z}" aria-pressed="${z===sel}"><span>${Z[z]}</span><b>${b?M[b.m]:'nessuna prova'}</b><span>${b?'±'+Math.round(b.err)+'%':''}</span></button>`}).join('');
+  const finiti=E.filter(ev=>!inCorso(ev)), corso=finiti.length<E.length;
+  $('wins').innerHTML=Object.keys(Z).map(z=>{const b=conti(gruppo(z),finiti).r[0];
+    return `<button class="win" data-z="${z}" aria-pressed="${z===sel}"><span>${Z[z]}</span><b>${b?M[b.m]:'in attesa'}</b><span>${b?'±'+Math.round(b.err)+'%':''}</span></button>`}).join('');
   const arpa=Object.keys(D.stazioni).filter(c=>D.stazioni[c].z!=='mia'&&Object.values(D.pioggia).some(p=>p[c]!=null)), op=(v,t)=>`<option value="${v}"${v===sel?' selected':''}>${esc(t)}</option>`;
   const per=(a,f)=>a.sort((x,y)=>nome(x).localeCompare(nome(y),'it')).map(f).join('');
   $('sel').innerHTML=`<optgroup label="Zone">${op('fvg','Tutto il FVG')}${Object.keys(Z).map(z=>op(z,Z[z])).join('')}</optgroup>
     <optgroup label="Davis">${op(CASA,'Jalmicco')}${per(Object.keys(mie).filter(i=>i!==CASA),i=>op(i,nome(i)))}</optgroup>
     <optgroup label="Stazioni ARPA">${per(arpa,c=>op(c,nome(c)))}</optgroup>`;
-  const c=conti(ids,E);
+  const c=conti(ids,finiti);
   $('rh').textContent=zona?'Classifica: '+chi:'Classifica di '+nome(sel);
-  $('rs').textContent=c.n?`Errore medio su ${c.n===1?'1 peggioramento':c.n+' peggioramenti'}${c.n>1?' dal '+giorno(E.filter(ev=>ids.some(i=>prova(i,ev)?.mm>=MIN)).at(-1)[0],1):''}${zona?`, ${c.staz} stazioni`:''}. Più corta è la barra, meglio è.`
-    :mia(sel)?'Ancora niente da confrontare: scrivi qui sopra la pioggia caduta.':'Ancora nessun peggioramento con almeno 5 mm.';
+  $('rs').textContent=c.n?`Errore medio su ${c.n===1?'1 peggioramento':c.n+' peggioramenti'}${c.n>1?' dal '+giorno(finiti.filter(ev=>ids.some(i=>prova(i,ev)?.mm>=MIN)).at(-1)[0],1):''}${zona?`, ${c.staz} stazioni`:''}. Più corta è la barra, meglio è.`
+    :corso&&!finiti.length?'Il peggioramento è ancora in corso: entra in classifica quando è finito.':mia(sel)?'Ancora niente da confrontare: scrivi qui sopra la pioggia caduta.':'Ancora nessun peggioramento con almeno 5 mm.';
   $('rw').innerHTML=c.n&&c.n<BASTANO?`<p class="warn">${c.n===1?'Un solo peggioramento: è':'Solo '+c.n+' peggioramenti: è ancora'} un indizio, non una classifica vera.</p>`:'';
   $('rl').innerHTML=righe(c.r,c.n,true)+(c.n?['wn2','wn3'].filter(m=>!c.r.some(x=>x.m===m)).map(m=>`<li class="out"><div class="r"><span>${M[m]} <small>di Google</small></span><small>in arrivo</small></div></li>`).join(''):'');
   $('evs').innerHTML=E.map(ev=>{
-    const nota=inCorso(ev)?`<p class="mut">Conto provvisorio: se piove ancora, il giorno dopo si aggiunge.</p>`:'';
+    const nota=inCorso(ev)?`<p class="mut"><b>In corso.</b> Conto provvisorio: entra in classifica quando il peggioramento è finito.</p>`:'';
     if(zona){
       const k=conti(ids,[ev]);if(!k.n)return '';
       const mm=ids.map(i=>[i,prova(i,ev)?.mm]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
